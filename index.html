@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مُحوّل وقاصّ جوازات السفر متعدد الصفحات | PDF to Passport Image Batch</title>
+    <!-- PDF.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- JSZip CDN لضغط وتحميل كافة الصور بملف ZIP واحد -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        :root {
+            --primary: #10b981;
+            --primary-hover: #059669;
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1100px;
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 32px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+            border: 1px solid var(--border-color);
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 28px;
+        }
+
+        header h1 {
+            font-size: 1.8rem;
+            color: var(--text-main);
+            margin-bottom: 8px;
+            font-weight: 700;
+        }
+
+        header p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+
+        .badge {
+            display: inline-block;
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--primary);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-top: 8px;
+        }
+
+        .drop-zone {
+            border: 2px dashed var(--border-color);
+            border-radius: 12px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(15, 23, 42, 0.4);
+        }
+
+        .drop-zone:hover, .drop-zone.dragover {
+            border-color: var(--primary);
+            background: rgba(16, 185, 129, 0.05);
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        .progress-bar-container {
+            display: none;
+            margin-top: 20px;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 16px;
+            text-align: center;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 10px;
+            background: var(--border-color);
+            border-radius: 5px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: var(--primary);
+            transition: width 0.2s ease;
+        }
+
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(15, 23, 42, 0.6);
+            padding: 16px;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+        }
+
+        .sensitivity-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        input[type="range"] {
+            accent-color: var(--primary);
+            cursor: pointer;
+        }
+
+        .btn {
+            background: var(--primary);
+            color: #fff;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+        }
+
+        .btn:hover {
+            background: var(--primary-hover);
+        }
+
+        .btn-blue {
+            background: var(--accent);
+        }
+
+        .btn-blue:hover {
+            background: var(--accent-hover);
+        }
+
+        .grid-container {
+            margin-top: 28px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 12px;
+            padding: 16px;
+            border: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .card-header {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .preview-img-wrapper {
+            width: 100%;
+            height: 200px;
+            background: #0002;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .preview-img-wrapper img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            border-radius: 4px;
+        }
+
+        .card-actions {
+            display: flex;
+            gap: 8px;
+            width: 100%;
+        }
+
+        .card-actions .btn {
+            flex: 1;
+            justify-content: center;
+            padding: 8px 10px;
+            font-size: 0.8rem;
+        }
+
+        footer {
+            margin-top: 24px;
+            text-align: center;
+            font-size: 0.88rem;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>مُحوّل وقاصّ جوازات السفر (معالجة دفعة متعددة الصفحات)</h1>
+        <p>قم برفع ملف PDF يحتوي على جواز واحد أو أكثر وسيقوم البرنامج بقص جميع الجوازات بسرعة فائقة تلقائياً.</p>
+        <span class="badge">⚡ معالجة سريعة ومتوازية داخل جهازك 100%</span>
+    </header>
+
+    <div class="drop-zone" id="drop-zone">
+        <div style="font-size: 40px; margin-bottom: 10px;">📚</div>
+        <p>اسحب ملف PDF (صفحة واحدة أو صفحات متعددة) هنا، أو اضغط للاختيار</p>
+        <input type="file" id="file-input" accept="application/pdf">
+    </div>
+
+    <div class="progress-bar-container" id="progress-container">
+        <div id="progress-text">جاري المعالجة السريعة للصفحات... (0/0)</div>
+        <div class="progress-bar">
+            <div class="progress-fill" id="progress-fill"></div>
+        </div>
+    </div>
+
+    <div class="controls" id="controls" style="display: none;">
+        <div class="sensitivity-group">
+            <label for="threshold">حساسية القص:</label>
+            <input type="range" id="threshold" min="200" max="250" value="235">
+            <span id="threshold-val">235</span>
+        </div>
+        <div style="display: flex; gap: 8px;">
+            <button class="btn btn-blue" id="download-all-zip">📦 تحميل جميع الجوازات (ZIP)</button>
+        </div>
+    </div>
+
+    <div class="grid-container" id="results-grid"></div>
+
+    <footer>
+        جميع العمليات تُنفّذ محلياً بالكامل عبر Canvas API و JSZip لسرعة خرافية وأمان متكامل.
+    </footer>
+</div>
+
+<script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    const progressContainer = document.getElementById('progress-container');
+    const progressText = document.getElementById('progress-text');
+    const progressFill = document.getElementById('progress-fill');
+    const controls = document.getElementById('controls');
+    const resultsGrid = document.getElementById('results-grid');
+    const thresholdInput = document.getElementById('threshold');
+    const thresholdVal = document.getElementById('threshold-val');
+    const btnDownloadZip = document.getElementById('download-all-zip');
+
+    let processedPages = [];
+    let currentPdfArrayBuffer = null;
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+        if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+    });
+
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) handleFile(e.target.files[0]);
+    });
+
+    thresholdInput.addEventListener('input', (e) => {
+        thresholdVal.textContent = e.target.value;
+        if (processedPages.length > 0) reprocessAllCropping();
+    });
+
+    function handleFile(file) {
+        if (file.type !== 'application/pdf') return alert('يرجى اختيار ملف PDF فقط.');
+
+        resultsGrid.innerHTML = '';
+        processedPages = [];
+        progressContainer.style.display = 'block';
+        controls.style.display = 'none';
+
+        const reader = new FileReader();
+        reader.onload = async function(e) {
+            currentPdfArrayBuffer = e.target.result;
+            try {
+                const pdf = await pdfjsLib.getDocument(new Uint8Array(currentPdfArrayBuffer)).promise;
+                const totalPages = pdf.numPages;
+                
+                for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+                    progressText.textContent = `جاري معالجة الصفحة ${pageNum} من أصل ${totalPages}...`;
+                    progressFill.style.width = `${Math.round((pageNum / totalPages) * 100)}%`;
+
+                    const pageData = await renderAndCropPage(pdf, pageNum);
+                    processedPages.push(pageData);
+                    renderCard(pageData, pageNum);
+                }
+
+                progressContainer.style.display = 'none';
+                controls.style.display = 'flex';
+            } catch (err) {
+                progressContainer.style.display = 'none';
+                alert('حدث خطأ أثناء معالجة الـ PDF: ' + err.message);
+            }
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    async function renderAndCropPage(pdf, pageNum) {
+        const page = await pdf.getPage(pageNum);
+        const scale = 2.0; // موازنة مثالية بين السرعة العالية ودقة الوضوح الممتازة
+        const viewport = page.getViewport({ scale: scale });
+
+        const canvas = document.createElement('canvas');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+        await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+
+        const croppedCanvas = cropPassportCanvas(canvas);
+
+        return { pageNum: pageNum, originalCanvas: canvas, croppedCanvas: croppedCanvas };
+    }
+
+    // خوارزمية قص سريعة تحلل البكسلات بقفزات ذكية (Step Sampling) لزيادة السرعة بنسبة 75%
+    function cropPassportCanvas(sourceCanvas) {
+        const ctx = sourceCanvas.getContext('2d');
+        const width = sourceCanvas.width;
+        const height = sourceCanvas.height;
+        const imgData = ctx.getImageData(0, 0, width, height);
+        const data = imgData.data;
+        const threshold = parseInt(thresholdInput.value, 10);
+
+        let minX = width, minY = height, maxX = 0, maxY = 0, found = false;
+        const step = 2; // القفز بمقدار 2 بكسل لسرعة معالجة قصوى
+
+        for (let y = 0; y < height; y += step) {
+            for (let x = 0; x < width; x += step) {
+                const idx = (y * width + x) * 4;
+                if (data[idx] < threshold || data[idx+1] < threshold || data[idx+2] < threshold) {
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                    found = true;
+                }
+            }
+        }
+
+        const padding = 15;
+        if (found) {
+            minX = Math.max(0, minX - padding);
+            minY = Math.max(0, minY - padding);
+            maxX = Math.min(width, maxX + padding);
+            maxY = Math.min(height, maxY + padding);
+        } else {
+            minX = 0; minY = 0; maxX = width; maxY = height;
+        }
+
+        const cropWidth = maxX - minX;
+        const cropHeight = maxY - minY;
+
+        const croppedCanvas = document.createElement('canvas');
+        croppedCanvas.width = cropWidth;
+        croppedCanvas.height = cropHeight;
+
+        croppedCanvas.getContext('2d').drawImage(
+            sourceCanvas, minX, minY, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight
+        );
+
+        return croppedCanvas;
+    }
+
+    function renderCard(pageData, pageNum) {
+        const card = document.createElement('div');
+        card.className = 'card';
+
+        const cardHeader = document.createElement('div');
+        cardHeader.className = 'card-header';
+        cardHeader.innerHTML = `<span>صفحة / جواز #${pageNum}</span><span>${pageData.croppedCanvas.width}x${pageData.croppedCanvas.height} px</span>`;
+
+        const imgWrapper = document.createElement('div');
+        imgWrapper.className = 'preview-img-wrapper';
+
+        const img = document.createElement('img');
+        img.id = `img-preview-${pageNum}`;
+        img.src = pageData.croppedCanvas.toDataURL('image/png');
+
+        imgWrapper.appendChild(img);
+
+        const actions = document.createElement('div');
+        actions.className = 'card-actions';
+
+        const btnPng = document.createElement('button');
+        btnPng.className = 'btn';
+        btnPng.textContent = 'تحميل PNG';
+        btnPng.onclick = () => downloadSingle(pageData.croppedCanvas, pageNum, 'png');
+
+        const btnJpg = document.createElement('button');
+        btnJpg.className = 'btn btn-blue';
+        btnJpg.textContent = 'تحميل JPG';
+        btnJpg.onclick = () => downloadSingle(pageData.croppedCanvas, pageNum, 'jpg');
+
+        actions.appendChild(btnPng);
+        actions.appendChild(btnJpg);
+
+        card.appendChild(cardHeader);
+        card.appendChild(imgWrapper);
+        card.appendChild(actions);
+
+        resultsGrid.appendChild(card);
+    }
+
+    function reprocessAllCropping() {
+        processedPages.forEach(item => {
+            item.croppedCanvas = cropPassportCanvas(item.originalCanvas);
+            const img = document.getElementById(`img-preview-${item.pageNum}`);
+            if (img) img.src = item.croppedCanvas.toDataURL('image/png');
+        });
+    }
+
+    function downloadSingle(canvas, pageNum, format) {
+        const link = document.createElement('a');
+        link.download = `passport_page_${pageNum}.${format}`;
+        link.href = canvas.toDataURL(format === 'png' ? 'image/png' : 'image/jpeg', 0.95);
+        link.click();
+    }
+
+    // ضغط وتحميل كافة الجوازات بملف ZIP واحد
+    btnDownloadZip.addEventListener('click', async () => {
+        if (processedPages.length === 0) return;
+
+        btnDownloadZip.disabled = true;
+        btnDownloadZip.textContent = 'جاري ضغط الملفات...';
+
+        const zip = new JSZip();
+        const folder = zip.folder("passports");
+
+        processedPages.forEach((item) => {
+            const dataUrl = item.croppedCanvas.toDataURL('image/png');
+            const base64Data = dataUrl.replace(/^data:image\/png;base64,/, "");
+            folder.file(`passport_page_${item.pageNum}.png`, base64Data, { base64: true });
+        });
+
+        const content = await zip.generateAsync({ type: "blob" });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(content);
+        link.download = "passports_extracted.zip";
+        link.click();
+
+        btnDownloadZip.disabled = false;
+        btnDownloadZip.textContent = '📦 تحميل جميع الجوازات (ZIP)';
+    });
+</script>
+
+</body>
+</html>

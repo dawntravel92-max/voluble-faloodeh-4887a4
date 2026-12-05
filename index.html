@@ -8,6 +8,8 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <!-- JSZip CDN لضغط وتحميل كافة الصور بملف ZIP واحد -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <!-- jsPDF CDN لدمج النتائج في ملف PDF واحد -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <style>
         :root {
             --primary: #10b981;
@@ -19,13 +21,16 @@
             --border-color: #334155;
             --accent: #3b82f6;
             --accent-hover: #2563eb;
+            --danger: #ef4444;
+            --danger-hover: #dc2626;
+            --panel: rgba(15, 23, 42, 0.6);
         }
 
         * {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
-            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, Roboto, sans-serif;
         }
 
         body {
@@ -39,14 +44,23 @@
             padding: 20px;
         }
 
+        body.lang-switching .container { opacity: 0.35; }
+
         .container {
             width: 100%;
-            max-width: 1100px;
+            max-width: 1200px;
             background: var(--card-bg);
             border-radius: 16px;
             padding: 32px;
             box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
             border: 1px solid var(--border-color);
+            transition: opacity 0.15s ease;
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 8px;
         }
 
         header {
@@ -64,6 +78,9 @@
         header p {
             color: var(--text-muted);
             font-size: 0.95rem;
+            max-width: 760px;
+            margin: 0 auto;
+            line-height: 1.6;
         }
 
         .badge {
@@ -74,7 +91,7 @@
             border-radius: 20px;
             font-size: 0.8rem;
             font-weight: 600;
-            margin-top: 8px;
+            margin-top: 10px;
         }
 
         .drop-zone {
@@ -87,32 +104,46 @@
             background: rgba(15, 23, 42, 0.4);
         }
 
-        .drop-zone:hover, .drop-zone.dragover {
+        .drop-zone:hover, .drop-zone.dragover, .drop-zone:focus-visible {
             border-color: var(--primary);
             background: rgba(16, 185, 129, 0.05);
+            outline: none;
         }
 
-        #file-input {
-            display: none;
+        .drop-zone.compact { padding: 18px 16px; }
+        .drop-zone.compact .dz-icon { display: none; }
+
+        .drop-hint {
+            margin-top: 6px;
+            color: var(--text-muted);
+            font-size: 0.82rem;
         }
+
+        #file-input { display: none; }
 
         .progress-bar-container {
             display: none;
             margin-top: 20px;
-            background: rgba(15, 23, 42, 0.6);
+            background: var(--panel);
             border: 1px solid var(--border-color);
             border-radius: 10px;
             padding: 16px;
             text-align: center;
         }
 
+        .progress-row {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            margin-top: 10px;
+        }
+
         .progress-bar {
-            width: 100%;
+            flex: 1;
             height: 10px;
             background: var(--border-color);
             border-radius: 5px;
             overflow: hidden;
-            margin-top: 10px;
         }
 
         .progress-fill {
@@ -129,10 +160,17 @@
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            background: rgba(15, 23, 42, 0.6);
+            background: var(--panel);
             padding: 16px;
             border-radius: 10px;
             border: 1px solid var(--border-color);
+        }
+
+        .controls .group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
         }
 
         .sensitivity-group {
@@ -143,9 +181,28 @@
             color: var(--text-muted);
         }
 
+        .muted { color: var(--text-muted); font-size: 0.88rem; }
+
         input[type="range"] {
             accent-color: var(--primary);
             cursor: pointer;
+            min-width: 0;
+        }
+
+        select, input[type="text"], input[type="number"] {
+            background: var(--bg-color);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 0.9rem;
+            min-height: 40px;
+            min-width: 0;
+        }
+
+        select:focus, input:focus-visible, button:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 1px;
         }
 
         .btn {
@@ -156,55 +213,345 @@
             border-radius: 8px;
             font-weight: 600;
             cursor: pointer;
-            transition: background 0.2s;
+            transition: background 0.2s, opacity 0.2s;
             display: inline-flex;
             align-items: center;
+            justify-content: center;
             gap: 8px;
             font-size: 0.9rem;
+            min-height: 40px;
+            white-space: nowrap;
         }
 
-        .btn:hover {
-            background: var(--primary-hover);
+        .btn:hover { background: var(--primary-hover); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .btn-blue { background: var(--accent); }
+        .btn-blue:hover { background: var(--accent-hover); }
+
+        .btn-danger { background: var(--danger); }
+        .btn-danger:hover { background: var(--danger-hover); }
+
+        .btn-ghost {
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+        }
+        .btn-ghost:hover { background: rgba(148, 163, 184, 0.12); }
+
+        .btn-sm { padding: 6px 10px; font-size: 0.8rem; min-height: 34px; }
+        .btn-icon { padding: 6px 10px; min-width: 40px; font-size: 1rem; }
+
+        [dir="rtl"] .mirror { display: inline-block; transform: scaleX(-1); }
+
+        /* ---------- Workspace (viewer + tools) ---------- */
+        .workspace {
+            display: none;
+            margin-top: 20px;
+            grid-template-columns: minmax(0, 1fr) 340px;
+            gap: 16px;
+            align-items: start;
         }
 
-        .btn-blue {
+        .workspace.show { display: grid; }
+
+        .viewer-panel {
+            background: var(--panel);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            overflow: hidden;
+            min-width: 0;
+        }
+
+        .viewer-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .nav-group, .zoom-group {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            min-width: 0;
+        }
+
+        .nav-group select { max-width: 260px; flex: 1; }
+        .nav-pos { font-size: 0.85rem; color: var(--text-muted); min-width: 48px; text-align: center; }
+        .zoom-val { font-size: 0.85rem; min-width: 48px; text-align: center; color: var(--text-muted); }
+
+        .segmented {
+            display: inline-flex;
+            flex-wrap: wrap;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .segmented button {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 8px 12px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            min-height: 38px;
+            flex: 1;
+        }
+
+        .segmented button.active {
             background: var(--accent);
+            color: #fff;
         }
 
-        .btn-blue:hover {
-            background: var(--accent-hover);
+        .viewer {
+            height: min(62vh, 640px);
+            overflow: auto;
+            display: flex;
+            padding: 12px;
+            background:
+                repeating-conic-gradient(#1e293b 0% 25%, #172033 0% 50%) 50% / 20px 20px;
+            touch-action: pan-x pan-y;
         }
 
+        .stage {
+            position: relative;
+            margin: auto;
+            line-height: 0;
+            flex: none;
+            overflow: hidden;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+        }
+
+        .stage canvas { display: block; width: 100%; height: auto; }
+        .stage.cropping { cursor: crosshair; touch-action: none; }
+
+        .crop-box {
+            position: absolute;
+            border: 2px solid var(--primary);
+            box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.55);
+            cursor: move;
+            display: none;
+            touch-action: none;
+        }
+
+        .stage.cropping .crop-box { display: block; }
+
+        .crop-box::before, .crop-box::after {
+            content: "";
+            position: absolute;
+            pointer-events: none;
+            border: 1px dashed rgba(255, 255, 255, 0.35);
+        }
+        .crop-box::before { inset: 33.33% 0; border-left: none; border-right: none; }
+        .crop-box::after { inset: 0 33.33%; border-top: none; border-bottom: none; }
+
+        .handle {
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            background: var(--primary);
+            border: 2px solid #fff;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 2;
+            touch-action: none;
+        }
+
+        .handle[data-handle="nw"] { left: 0; top: 0; cursor: nwse-resize; }
+        .handle[data-handle="ne"] { left: 100%; top: 0; cursor: nesw-resize; }
+        .handle[data-handle="sw"] { left: 0; top: 100%; cursor: nesw-resize; }
+        .handle[data-handle="se"] { left: 100%; top: 100%; cursor: nwse-resize; }
+        .handle[data-handle="n"] { left: 50%; top: 0; cursor: ns-resize; border-radius: 4px; }
+        .handle[data-handle="s"] { left: 50%; top: 100%; cursor: ns-resize; border-radius: 4px; }
+        .handle[data-handle="w"] { left: 0; top: 50%; cursor: ew-resize; border-radius: 4px; }
+        .handle[data-handle="e"] { left: 100%; top: 50%; cursor: ew-resize; border-radius: 4px; }
+        .crop-box.locked .handle.edge { display: none; }
+
+        .viewer-footer {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 10px 12px;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .tools {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        details.tool {
+            background: var(--panel);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+        }
+
+        details.tool > summary {
+            cursor: pointer;
+            padding: 12px 14px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            list-style: none;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        details.tool > summary::-webkit-details-marker { display: none; }
+        details.tool > summary::after { content: "▾"; color: var(--text-muted); transition: transform 0.2s; }
+        details.tool:not([open]) > summary::after { transform: rotate(90deg); }
+        [dir="rtl"] details.tool:not([open]) > summary::after { transform: rotate(-90deg); }
+
+        .tool-body {
+            padding: 0 14px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .row > .grow { flex: 1; }
+
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .field-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .field-head output { color: var(--text-main); font-variant-numeric: tabular-nums; }
+
+        .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+        .chip {
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            border-radius: 999px;
+            padding: 6px 12px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            min-height: 34px;
+        }
+
+        .chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .grid-2 .btn { width: 100%; }
+
+        .checkbox { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; cursor: pointer; }
+        .checkbox input { width: 18px; height: 18px; accent-color: var(--primary); }
+
+        .apply-all {
+            align-self: flex-start;
+        }
+
+        .hint { font-size: 0.78rem; color: var(--text-muted); line-height: 1.5; }
+
+        /* ---------- Export panel ---------- */
+        .export-panel {
+            display: none;
+            margin-top: 16px;
+            background: var(--panel);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 16px;
+        }
+
+        .export-panel.show { display: block; }
+        .export-panel h2 { font-size: 1.05rem; margin-bottom: 12px; }
+
+        .export-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 14px;
+            align-items: end;
+        }
+
+        .export-actions {
+            margin-top: 14px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .estimate {
+            font-size: 0.9rem;
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        /* ---------- Results grid ---------- */
         .grid-container {
             margin-top: 28px;
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-            gap: 20px;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 16px;
         }
 
         .card {
-            background: rgba(15, 23, 42, 0.6);
+            background: var(--panel);
             border-radius: 12px;
-            padding: 16px;
+            padding: 12px;
             border: 1px solid var(--border-color);
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 12px;
+            gap: 10px;
+            cursor: pointer;
+            transition: border-color 0.2s;
         }
 
+        .card.selected { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+
         .card-header {
-            font-size: 0.9rem;
+            font-size: 0.82rem;
             font-weight: 600;
             color: var(--text-muted);
             width: 100%;
             display: flex;
             justify-content: space-between;
+            gap: 8px;
         }
+
+        .card-header .name {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .card-header .dims { flex: none; font-variant-numeric: tabular-nums; }
 
         .preview-img-wrapper {
             width: 100%;
-            height: 200px;
+            height: 180px;
             background: #0002;
             border-radius: 8px;
             display: flex;
@@ -213,25 +560,42 @@
             overflow: hidden;
         }
 
-        .preview-img-wrapper img {
+        .preview-img-wrapper canvas {
             max-width: 100%;
             max-height: 100%;
-            object-fit: contain;
             border-radius: 4px;
         }
 
         .card-actions {
             display: flex;
-            gap: 8px;
+            gap: 6px;
             width: 100%;
         }
 
         .card-actions .btn {
             flex: 1;
-            justify-content: center;
-            padding: 8px 10px;
+            padding: 6px 8px;
             font-size: 0.8rem;
         }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(120%);
+            background: #020617;
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 12px 18px;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            max-width: calc(100% - 32px);
+            transition: transform 0.25s ease;
+            z-index: 50;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .toast.show { transform: translateX(-50%) translateY(0); }
 
         footer {
             margin-top: 24px;
@@ -239,141 +603,830 @@
             font-size: 0.88rem;
             color: var(--text-muted);
         }
+
+        /* ---------- Responsive ---------- */
+        @media (max-width: 960px) {
+            .workspace { grid-template-columns: 1fr; }
+            .viewer { height: 52vh; }
+        }
+
+        @media (max-width: 600px) {
+            body { padding: 0; }
+            .container { padding: 16px; border-radius: 0; border-left: none; border-right: none; }
+            header h1 { font-size: 1.3rem; }
+            header p { font-size: 0.88rem; }
+            .drop-zone { padding: 28px 14px; }
+            .controls { flex-direction: column; align-items: stretch; }
+            .controls .group { width: 100%; }
+            .controls .group > * { flex: 1; }
+            .sensitivity-group { width: 100%; }
+            .sensitivity-group input { flex: 1; }
+            .viewer-toolbar { flex-direction: column; align-items: stretch; }
+            .nav-group, .zoom-group { width: 100%; justify-content: space-between; }
+            .nav-group select { max-width: none; }
+            .segmented { width: 100%; }
+            .viewer { height: 46vh; padding: 8px; }
+            .btn { min-height: 44px; }
+            .btn-sm { min-height: 40px; }
+            .export-actions { flex-direction: column; align-items: stretch; }
+            .export-actions .btn { width: 100%; }
+            .grid-container { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+            .preview-img-wrapper { height: 130px; }
+            .card { padding: 8px; }
+            .card-actions { flex-wrap: wrap; }
+            .card-actions .btn { min-width: calc(50% - 3px); }
+        }
+
+        @media (max-width: 360px) {
+            .grid-container { grid-template-columns: 1fr; }
+        }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <header>
-        <h1>مُحوّل وقاصّ جوازات السفر (معالجة دفعة متعددة الصفحات)</h1>
-        <p>قم برفع ملف PDF يحتوي على جواز واحد أو أكثر وسيقوم البرنامج بقص جميع الجوازات بسرعة فائقة تلقائياً.</p>
-        <span class="badge">⚡ معالجة سريعة ومتوازية داخل جهازك 100%</span>
-    </header>
-
-    <div class="drop-zone" id="drop-zone">
-        <div style="font-size: 40px; margin-bottom: 10px;">📚</div>
-        <p>اسحب ملف PDF (صفحة واحدة أو صفحات متعددة) هنا، أو اضغط للاختيار</p>
-        <input type="file" id="file-input" accept="application/pdf">
+    <div class="topbar">
+        <button class="btn btn-ghost btn-sm" id="lang-toggle" type="button" lang="en">English</button>
     </div>
 
-    <div class="progress-bar-container" id="progress-container">
-        <div id="progress-text">جاري المعالجة السريعة للصفحات... (0/0)</div>
-        <div class="progress-bar">
-            <div class="progress-fill" id="progress-fill"></div>
+    <header>
+        <h1 data-i18n="title">مُحوّل وقاصّ جوازات السفر (معالجة دفعة متعددة الملفات)</h1>
+        <p data-i18n="subtitle"></p>
+        <span class="badge" data-i18n="badge"></span>
+    </header>
+
+    <div class="drop-zone" id="drop-zone" role="button" tabindex="0">
+        <div class="dz-icon" style="font-size: 40px; margin-bottom: 10px;">📚</div>
+        <p data-i18n="dropText"></p>
+        <p class="drop-hint" data-i18n="dropHint"></p>
+        <input type="file" id="file-input" multiple accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,image/gif,image/bmp,.zip,application/zip,application/x-zip-compressed">
+    </div>
+
+    <div class="progress-bar-container" id="progress-container" aria-live="polite">
+        <div id="progress-text"></div>
+        <div class="progress-row">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progress-fill"></div>
+            </div>
+            <button class="btn btn-danger btn-sm" id="cancel-btn" type="button" data-i18n="cancel"></button>
         </div>
     </div>
 
     <div class="controls" id="controls" style="display: none;">
+        <div class="group">
+            <span class="muted" id="summary"></span>
+        </div>
         <div class="sensitivity-group">
-            <label for="threshold">حساسية القص:</label>
+            <label for="threshold" data-i18n="sensitivity"></label>
             <input type="range" id="threshold" min="200" max="250" value="235">
             <span id="threshold-val">235</span>
         </div>
-        <div style="display: flex; gap: 8px;">
-            <button class="btn btn-blue" id="download-all-zip">📦 تحميل جميع الجوازات (ZIP)</button>
+        <div class="group">
+            <label class="muted" for="sort-select" data-i18n="order"></label>
+            <select id="sort-select">
+                <option value="original" data-i18n="orderOriginal"></option>
+                <option value="nameAsc" data-i18n="orderNameAsc"></option>
+                <option value="nameDesc" data-i18n="orderNameDesc"></option>
+                <option value="reverse" data-i18n="orderReverse"></option>
+            </select>
+            <button class="btn btn-danger" id="reset-btn" type="button">↺ <span data-i18n="reset"></span></button>
         </div>
     </div>
 
+    <section class="workspace" id="workspace">
+        <div class="viewer-panel">
+            <div class="viewer-toolbar">
+                <div class="nav-group">
+                    <button class="btn btn-ghost btn-icon" id="prev-btn" type="button" data-i18n-title="prev"><span class="mirror">‹</span></button>
+                    <select id="nav-select" data-i18n-title="navigate"></select>
+                    <span class="nav-pos" id="nav-pos">0 / 0</span>
+                    <button class="btn btn-ghost btn-icon" id="next-btn" type="button" data-i18n-title="next"><span class="mirror">›</span></button>
+                </div>
+                <div class="segmented" id="mode-toggle">
+                    <button type="button" data-mode="preview" class="active" data-i18n="modePreview"></button>
+                    <button type="button" data-mode="crop" data-i18n="modeCrop"></button>
+                </div>
+                <div class="zoom-group">
+                    <button class="btn btn-ghost btn-icon" id="zoom-out" type="button" data-i18n-title="zoomOut">−</button>
+                    <span class="zoom-val" id="zoom-val">100%</span>
+                    <button class="btn btn-ghost btn-icon" id="zoom-in" type="button" data-i18n-title="zoomIn">+</button>
+                    <button class="btn btn-ghost btn-sm" id="zoom-fit" type="button" data-i18n="zoomFit"></button>
+                </div>
+            </div>
+            <div class="viewer" id="viewer">
+                <div class="stage" id="stage">
+                    <canvas id="view-canvas"></canvas>
+                    <div class="crop-box" id="crop-box">
+                        <span class="handle" data-handle="nw"></span>
+                        <span class="handle" data-handle="ne"></span>
+                        <span class="handle" data-handle="sw"></span>
+                        <span class="handle" data-handle="se"></span>
+                        <span class="handle edge" data-handle="n"></span>
+                        <span class="handle edge" data-handle="s"></span>
+                        <span class="handle edge" data-handle="w"></span>
+                        <span class="handle edge" data-handle="e"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="viewer-footer">
+                <span id="view-info"></span>
+                <span id="view-hint"></span>
+            </div>
+        </div>
+
+        <aside class="tools">
+            <!-- Crop -->
+            <details class="tool" open>
+                <summary data-i18n="secCrop"></summary>
+                <div class="tool-body">
+                    <div class="chips" id="ratio-chips"></div>
+                    <div class="row">
+                        <button class="btn btn-ghost btn-sm grow" id="crop-auto" type="button" data-i18n="ratioAuto"></button>
+                        <button class="btn btn-ghost btn-sm grow" id="crop-full" type="button" data-i18n="fullPage"></button>
+                    </div>
+                    <button class="btn btn-blue btn-sm apply-all" type="button" data-apply="crop" data-i18n="applyAll"></button>
+                </div>
+            </details>
+
+            <!-- Rotate -->
+            <details class="tool" open>
+                <summary data-i18n="secRotate"></summary>
+                <div class="tool-body">
+                    <div class="grid-2">
+                        <button class="btn btn-ghost btn-sm" id="rot-ccw" type="button">⟲ <span data-i18n="rotL"></span></button>
+                        <button class="btn btn-ghost btn-sm" id="rot-cw" type="button">⟳ <span data-i18n="rotR"></span></button>
+                        <button class="btn btn-ghost btn-sm" id="flip-h" type="button">⇋ <span data-i18n="flipH"></span></button>
+                        <button class="btn btn-ghost btn-sm" id="flip-v" type="button">⇵ <span data-i18n="flipV"></span></button>
+                    </div>
+                    <div class="field">
+                        <div class="field-head">
+                            <label for="tilt" data-i18n="tilt"></label>
+                            <span><output id="tilt-val">0°</output>
+                            <button class="btn btn-ghost btn-sm" id="tilt-reset" type="button" data-i18n="resetAdj"></button></span>
+                        </div>
+                        <input type="range" id="tilt" min="-45" max="45" step="0.5" value="0">
+                    </div>
+                    <div class="field">
+                        <span data-i18n="orient"></span>
+                        <div class="segmented" id="orient-toggle">
+                            <button type="button" data-v="keep" data-i18n="orientKeep"></button>
+                            <button type="button" data-v="portrait" data-i18n="orientPortrait"></button>
+                            <button type="button" data-v="landscape" data-i18n="orientLandscape"></button>
+                        </div>
+                    </div>
+                    <button class="btn btn-blue btn-sm apply-all" type="button" data-apply="transform" data-i18n="applyAll"></button>
+                </div>
+            </details>
+
+            <!-- Resize -->
+            <details class="tool">
+                <summary data-i18n="secResize"></summary>
+                <div class="tool-body">
+                    <div class="segmented" id="resize-mode">
+                        <button type="button" data-v="none" data-i18n="resizeNone"></button>
+                        <button type="button" data-v="px" data-i18n="resizePx"></button>
+                        <button type="button" data-v="pct" data-i18n="resizePct"></button>
+                    </div>
+                    <div id="resize-px" class="tool-body" style="padding:0">
+                        <div class="grid-2">
+                            <label class="field"><span data-i18n="width"></span><input type="number" id="rs-w" min="1" max="10000"></label>
+                            <label class="field"><span data-i18n="height"></span><input type="number" id="rs-h" min="1" max="10000"></label>
+                        </div>
+                        <label class="checkbox"><input type="checkbox" id="rs-lock" checked> <span data-i18n="lockRatio"></span></label>
+                    </div>
+                    <div id="resize-pct" class="row" style="display:none">
+                        <div class="chips" id="pct-chips">
+                            <button type="button" class="chip" data-pct="25">25%</button>
+                            <button type="button" class="chip" data-pct="50">50%</button>
+                            <button type="button" class="chip" data-pct="75">75%</button>
+                            <button type="button" class="chip" data-pct="100">100%</button>
+                        </div>
+                        <input type="number" id="rs-pct" min="1" max="400" style="width:90px"> %
+                    </div>
+                    <button class="btn btn-blue btn-sm apply-all" type="button" data-apply="resize" data-i18n="applyAll"></button>
+                </div>
+            </details>
+
+            <!-- Enhance -->
+            <details class="tool">
+                <summary data-i18n="secEnhance"></summary>
+                <div class="tool-body">
+                    <div class="segmented" id="filter-toggle">
+                        <button type="button" data-v="none" data-i18n="fOriginal"></button>
+                        <button type="button" data-v="gray" data-i18n="fGray"></button>
+                        <button type="button" data-v="bw" data-i18n="fBW"></button>
+                    </div>
+                    <div class="field">
+                        <div class="field-head"><label for="adj-brightness" data-i18n="brightness"></label><output id="adj-brightness-val">0</output></div>
+                        <input type="range" id="adj-brightness" min="-100" max="100" value="0">
+                    </div>
+                    <div class="field">
+                        <div class="field-head"><label for="adj-contrast" data-i18n="contrast"></label><output id="adj-contrast-val">0</output></div>
+                        <input type="range" id="adj-contrast" min="-100" max="100" value="0">
+                    </div>
+                    <div class="field">
+                        <div class="field-head"><label for="adj-sharpness" data-i18n="sharpness"></label><output id="adj-sharpness-val">0</output></div>
+                        <input type="range" id="adj-sharpness" min="0" max="100" value="0">
+                    </div>
+                    <div class="row">
+                        <button class="btn btn-ghost btn-sm" id="adj-reset" type="button" data-i18n="resetAdj"></button>
+                        <button class="btn btn-blue btn-sm" type="button" data-apply="enhance" data-i18n="applyAll"></button>
+                    </div>
+                </div>
+            </details>
+
+            <div class="row">
+                <button class="btn btn-ghost btn-sm grow" id="item-reset" type="button" data-i18n="resetItem"></button>
+                <button class="btn btn-blue btn-sm grow" type="button" data-apply="everything" data-i18n="applyAllSettings"></button>
+            </div>
+        </aside>
+    </section>
+
+    <section class="export-panel" id="export-panel">
+        <h2 data-i18n="secExport"></h2>
+        <div class="export-grid">
+            <label class="field"><span data-i18n="format"></span>
+                <select id="exp-format">
+                    <option value="png">PNG</option>
+                    <option value="jpeg">JPEG</option>
+                    <option value="webp">WebP</option>
+                </select>
+            </label>
+            <label class="field"><span data-i18n="pack"></span>
+                <select id="exp-pack">
+                    <option value="zip" data-i18n="packZip"></option>
+                    <option value="pdf" data-i18n="packPdf"></option>
+                </select>
+            </label>
+            <div class="field">
+                <div class="field-head"><label for="exp-quality" data-i18n="quality"></label><output id="exp-quality-val">90%</output></div>
+                <input type="range" id="exp-quality" min="60" max="100" value="90">
+                <span class="hint" id="quality-hint"></span>
+            </div>
+            <label class="field"><span data-i18n="pattern"></span>
+                <input type="text" id="exp-pattern" value="{name}_{n}" spellcheck="false" dir="ltr">
+                <span class="hint" data-i18n="patternHint"></span>
+            </label>
+            <label class="field"><span data-i18n="archiveName"></span>
+                <input type="text" id="exp-archive" value="passports_extracted" spellcheck="false" dir="ltr">
+            </label>
+        </div>
+        <div class="export-actions">
+            <span class="estimate" id="estimate"></span>
+            <div class="row">
+                <button class="btn btn-ghost" id="download-current" type="button">⬇ <span data-i18n="downloadCurrent"></span></button>
+                <button class="btn btn-blue" id="download-all-zip" type="button">📦 <span id="download-all-label"></span></button>
+            </div>
+        </div>
+    </section>
+
     <div class="grid-container" id="results-grid"></div>
 
-    <footer>
-        جميع العمليات تُنفّذ محلياً بالكامل عبر Canvas API و JSZip لسرعة خرافية وأمان متكامل.
-    </footer>
+    <footer data-i18n="footer"></footer>
 </div>
 
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
 <script>
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    /* =========================================================
+       Localization
+       ========================================================= */
+    const I18N = {
+        ar: {
+            title: 'مُحوّل وقاصّ جوازات السفر متعدد الصفحات (معالجة دفعة متعددة الملفات)',
+            subtitle: 'ارفع ملفات PDF أو صوراً أو أرشيف ZIP — يتم قص الجوازات تلقائياً، ويمكنك تعديل كل صفحة ثم تنزيل النتائج دفعة واحدة.',
+            badge: '⚡ معالجة سريعة داخل متصفحك 100% — لا يتم رفع أي ملف',
+            dropText: 'اسحب الملفات هنا (ملف واحد أو عدة ملفات)، أو اضغط للاختيار',
+            dropHint: 'PDF، JPG، PNG، WebP أو ZIP',
+            cancel: 'إلغاء',
+            reset: 'مسح والبدء من جديد',
+            summary: '{n} عنصر من {f} ملف',
+            sensitivity: 'حساسية القص:',
+            order: 'الترتيب:',
+            orderOriginal: 'ترتيب الرفع',
+            orderNameAsc: 'الاسم (تصاعدي)',
+            orderNameDesc: 'الاسم (تنازلي)',
+            orderReverse: 'عكس الترتيب',
+            prev: 'السابق',
+            next: 'التالي',
+            navigate: 'الانتقال إلى صفحة / ملف',
+            modePreview: 'معاينة',
+            modeCrop: 'قص',
+            zoomIn: 'تكبير',
+            zoomOut: 'تصغير',
+            zoomFit: 'ملاءمة',
+            page: 'صفحة',
+            image: 'صورة',
+            cropHint: 'اسحب لتحديد منطقة القص — يُطبَّق التدوير بعد القص.',
+            previewHint: 'Ctrl + عجلة الفأرة للتكبير',
+            secCrop: '✂️ القص',
+            ratioAuto: 'كشف تلقائي',
+            ratioFree: 'حر',
+            ratioA4: 'A4 عمودي',
+            ratioA4L: 'A4 أفقي',
+            ratioID: 'بطاقة هوية',
+            ratioPassport: 'صفحة جواز',
+            ratioPhoto: 'صورة شخصية 35×45',
+            ratioPortrait: 'عمودي 2:3',
+            fullPage: 'الصفحة كاملة',
+            applyAll: 'تطبيق على الكل',
+            secRotate: '🔄 التدوير والاتجاه',
+            rotL: '90° يسار',
+            rotR: '90° يمين',
+            flipH: 'قلب أفقي',
+            flipV: 'قلب عمودي',
+            tilt: 'تصحيح الميلان',
+            orient: 'الاتجاه عند الحفظ',
+            orientKeep: 'كما هو',
+            orientPortrait: 'عمودي',
+            orientLandscape: 'أفقي',
+            secResize: '📐 تغيير الحجم',
+            resizeNone: 'الأصلي',
+            resizePx: 'بكسل',
+            resizePct: 'نسبة مئوية',
+            width: 'العرض (px)',
+            height: 'الارتفاع (px)',
+            lockRatio: 'قفل نسبة الأبعاد',
+            secEnhance: '🎨 التحسين والألوان',
+            fOriginal: 'الأصلي',
+            fGray: 'رمادي',
+            fBW: 'أبيض وأسود',
+            brightness: 'السطوع',
+            contrast: 'التباين',
+            sharpness: 'الحدة',
+            resetAdj: 'إعادة',
+            resetItem: 'إعادة ضبط هذا العنصر',
+            applyAllSettings: 'تطبيق كل الإعدادات على الكل',
+            secExport: '📦 التصدير والتسمية',
+            format: 'صيغة الصور',
+            pack: 'التنزيل كـ',
+            packZip: 'أرشيف ZIP',
+            packPdf: 'ملف PDF واحد مدمج',
+            quality: 'جودة الضغط',
+            qualityPng: 'PNG بدون فقدان — الجودة تؤثر فقط عند الدمج في PDF.',
+            qualityLossy: 'جودة أقل = حجم أصغر.',
+            pdfWebpNote: 'تنبيه: PDF لا يدعم WebP هنا؛ ستُحوَّل الصور إلى JPEG عند إنشاء PDF.',
+            pattern: 'نمط اسم الملف',
+            patternHint: 'الرموز: {name} اسم الملف الأصلي، {n} الرقم التسلسلي، {page} رقم الصفحة',
+            archiveName: 'اسم ملف ZIP / PDF',
+            estimate: 'الحجم التقديري: {cur} للعنصر الحالي • {total} للكل',
+            estimating: 'جاري حساب الحجم التقديري…',
+            downloadZip: 'تحميل الكل (ZIP)',
+            downloadPdf: 'تحميل الكل (PDF)',
+            downloadCurrent: 'تنزيل العنصر الحالي',
+            reading: 'جاري قراءة الملفات…',
+            loading: 'جاري معالجة الملف {f} من {F} — صفحة {p} من {P}',
+            exporting: 'جاري تجهيز العنصر {i} من {n}…',
+            zipping: 'جاري الضغط… {p}%',
+            pdfBuilding: 'جاري إنشاء ملف PDF…',
+            cancelled: 'تم الإلغاء.',
+            cancelledKept: 'تم الإلغاء — تم الاحتفاظ بـ {n} عنصر.',
+            unsupported: 'تم تجاهل ملفات غير مدعومة: {names}',
+            errorFile: 'تعذّرت معالجة الملف {name}: {msg}',
+            done: 'تم تجهيز {n} ملف للتنزيل.',
+            moveEarlier: 'نقل للأمام',
+            moveLater: 'نقل للخلف',
+            remove: 'حذف',
+            downloadOne: 'تنزيل',
+            webpFallback: 'المتصفح لا يدعم WebP — تم الحفظ بصيغة PNG.',
+            busy: 'يرجى الانتظار حتى تنتهي العملية الحالية أو إلغاؤها.',
+            footer: 'جميع العمليات تُنفّذ محلياً بالكامل عبر Canvas API و PDF.js و JSZip — لا تغادر ملفاتك جهازك.',
+            langBtn: 'English'
+        },
+        en: {
+            title: 'Passport Cropper & Converter (Batch, Multi-file)',
+            subtitle: 'Upload PDFs, images or ZIP archives — passports are cropped automatically, every page can be fine-tuned, and all results download in one go.',
+            badge: '⚡ 100% in-browser processing — no files are uploaded',
+            dropText: 'Drag files here (one or many), or tap to choose',
+            dropHint: 'PDF, JPG, PNG, WebP or ZIP',
+            cancel: 'Cancel',
+            reset: 'Clear & start over',
+            summary: '{n} items from {f} files',
+            sensitivity: 'Crop sensitivity:',
+            order: 'Order:',
+            orderOriginal: 'Upload order',
+            orderNameAsc: 'Name (A→Z)',
+            orderNameDesc: 'Name (Z→A)',
+            orderReverse: 'Reverse',
+            prev: 'Previous',
+            next: 'Next',
+            navigate: 'Go to page / file',
+            modePreview: 'Preview',
+            modeCrop: 'Crop',
+            zoomIn: 'Zoom in',
+            zoomOut: 'Zoom out',
+            zoomFit: 'Fit',
+            page: 'Page',
+            image: 'Image',
+            cropHint: 'Drag to set the crop area — rotation is applied after cropping.',
+            previewHint: 'Ctrl + mouse wheel to zoom',
+            secCrop: '✂️ Crop',
+            ratioAuto: 'Auto-detect',
+            ratioFree: 'Freeform',
+            ratioA4: 'A4 portrait',
+            ratioA4L: 'A4 landscape',
+            ratioID: 'ID card',
+            ratioPassport: 'Passport page',
+            ratioPhoto: 'Photo 35×45',
+            ratioPortrait: 'Portrait 2:3',
+            fullPage: 'Full page',
+            applyAll: 'Apply to all',
+            secRotate: '🔄 Rotate & orientation',
+            rotL: '90° left',
+            rotR: '90° right',
+            flipH: 'Flip horizontal',
+            flipV: 'Flip vertical',
+            tilt: 'Tilt / deskew',
+            orient: 'Orientation on save',
+            orientKeep: 'Keep',
+            orientPortrait: 'Portrait',
+            orientLandscape: 'Landscape',
+            secResize: '📐 Resize',
+            resizeNone: 'Original',
+            resizePx: 'Pixels',
+            resizePct: 'Percent',
+            width: 'Width (px)',
+            height: 'Height (px)',
+            lockRatio: 'Lock aspect ratio',
+            secEnhance: '🎨 Enhance & color',
+            fOriginal: 'Original',
+            fGray: 'Grayscale',
+            fBW: 'Black & White',
+            brightness: 'Brightness',
+            contrast: 'Contrast',
+            sharpness: 'Sharpness',
+            resetAdj: 'Reset',
+            resetItem: 'Reset this item',
+            applyAllSettings: 'Apply all settings to all',
+            secExport: '📦 Export & naming',
+            format: 'Image format',
+            pack: 'Download as',
+            packZip: 'ZIP archive',
+            packPdf: 'Single merged PDF',
+            quality: 'Compression quality',
+            qualityPng: 'PNG is lossless — quality only applies when merging into a PDF.',
+            qualityLossy: 'Lower quality = smaller files.',
+            pattern: 'File name pattern',
+            patternHint: 'Tokens: {name} original file name, {n} sequence number, {page} page number',
+            archiveName: 'ZIP / PDF file name',
+            estimate: 'Estimated size: {cur} current item • {total} all items',
+            estimating: 'Estimating output size…',
+            downloadZip: 'Download all (ZIP)',
+            downloadPdf: 'Download all (PDF)',
+            downloadCurrent: 'Download current item',
+            reading: 'Reading files…',
+            loading: 'Processing file {f} of {F} — page {p} of {P}',
+            exporting: 'Preparing item {i} of {n}…',
+            zipping: 'Compressing… {p}%',
+            pdfBuilding: 'Building PDF…',
+            cancelled: 'Cancelled.',
+            cancelledKept: 'Cancelled — kept {n} items.',
+            unsupported: 'Skipped unsupported files: {names}',
+            errorFile: 'Could not process {name}: {msg}',
+            done: '{n} files ready for download.',
+            moveEarlier: 'Move earlier',
+            moveLater: 'Move later',
+            remove: 'Remove',
+            downloadOne: 'Download',
+            webpFallback: 'This browser cannot encode WebP — saved as PNG instead.',
+            busy: 'Please wait for the current task to finish or cancel it.',
+            footer: 'Everything runs locally via Canvas API, PDF.js and JSZip — your files never leave your device.',
+            langBtn: 'العربية'
+        }
+    };
 
-    const dropZone = document.getElementById('drop-zone');
-    const fileInput = document.getElementById('file-input');
-    const progressContainer = document.getElementById('progress-container');
-    const progressText = document.getElementById('progress-text');
-    const progressFill = document.getElementById('progress-fill');
-    const controls = document.getElementById('controls');
-    const resultsGrid = document.getElementById('results-grid');
-    const thresholdInput = document.getElementById('threshold');
-    const thresholdVal = document.getElementById('threshold-val');
-    const btnDownloadZip = document.getElementById('download-all-zip');
+    let lang = (localStorage.getItem('passport-lang') === 'en') ? 'en' : 'ar';
 
-    let processedPages = [];
-    let currentPdfArrayBuffer = null;
+    function t(key, params = {}) {
+        const s = (I18N[lang] && I18N[lang][key]) ?? I18N.ar[key] ?? key;
+        return s.replace(/\{(\w+)\}/g, (m, n) => (n in params ? params[n] : m));
+    }
 
+    function applyLang(animate) {
+        const run = () => {
+            document.documentElement.lang = lang;
+            document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+            document.title = lang === 'ar'
+                ? 'مُحوّل وقاصّ جوازات السفر متعدد الصفحات | PDF to Passport Image Batch'
+                : 'Passport PDF & Image Batch Cropper';
+            document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+            document.querySelectorAll('[data-i18n-title]').forEach(el => {
+                el.title = t(el.dataset.i18nTitle);
+                el.setAttribute('aria-label', el.title);
+            });
+            const lt = $('lang-toggle');
+            lt.textContent = t('langBtn');
+            lt.lang = lang === 'ar' ? 'en' : 'ar';
+            renderRatioChips();
+            refreshAllText();
+        };
+        if (!animate) return run();
+        document.body.classList.add('lang-switching');
+        setTimeout(() => { run(); requestAnimationFrame(() => document.body.classList.remove('lang-switching')); }, 150);
+    }
+
+    /* =========================================================
+       DOM & state
+       ========================================================= */
+    const $ = id => document.getElementById(id);
+
+    if (window.pdfjsLib) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const dropZone = $('drop-zone');
+    const fileInput = $('file-input');
+    const progressContainer = $('progress-container');
+    const progressText = $('progress-text');
+    const progressFill = $('progress-fill');
+    const controls = $('controls');
+    const resultsGrid = $('results-grid');
+    const thresholdInput = $('threshold');
+    const thresholdVal = $('threshold-val');
+    const workspace = $('workspace');
+    const exportPanel = $('export-panel');
+    const viewer = $('viewer');
+    const stage = $('stage');
+    const viewCanvas = $('view-canvas');
+    const cropBox = $('crop-box');
+
+    const MAX_AREA = 16000000; // iOS Safari canvas area safety limit
+    const MIN_CROP = 12;
+    const ZOOMS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
+
+    const RATIOS = [
+        { id: 'auto', key: 'ratioAuto' },
+        { id: 'free', key: 'ratioFree' },
+        { id: '1:1', r: 1, label: '1:1' },
+        { id: '4:3', r: 4 / 3, label: '4:3' },
+        { id: '3:4', r: 3 / 4, label: '3:4' },
+        { id: 'a4', r: 210 / 297, key: 'ratioA4' },
+        { id: 'a4l', r: 297 / 210, key: 'ratioA4L' },
+        { id: 'id', r: 85.6 / 53.98, key: 'ratioID' },
+        { id: 'passport', r: 125 / 88, key: 'ratioPassport' },
+        { id: 'photo', r: 35 / 45, key: 'ratioPhoto' },
+        { id: '2:3', r: 2 / 3, key: 'ratioPortrait' }
+    ];
+
+    let items = [];          // ordered list of processed pages / images
+    let fileCount = 0;
+    let seqCounter = 0;
+    let idCounter = 0;
+    let cur = null;          // currently selected item
+    let mode = 'preview';    // 'preview' | 'crop'
+    let zoom = 1;
+    let job = null;          // { cancelled: bool } while loading/exporting
+
+    const defaultSettings = () => ({
+        crop: null,          // null = auto-detected rect
+        ratio: 'auto',
+        rot: 0,
+        flipH: false,
+        flipV: false,
+        tilt: 0,
+        orient: 'keep',
+        resize: { mode: 'none', w: 0, h: 0, lock: true, pct: 100 },
+        filter: 'none',
+        brightness: 0,
+        contrast: 0,
+        sharpness: 0
+    });
+
+    const clone = o => JSON.parse(JSON.stringify(o));
+    const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+    const yieldUI = () => new Promise(r => setTimeout(r, 0));
+    const CANCEL = Symbol('cancel');
+
+    function toast(msg, ms = 3500) {
+        const el = $('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => el.classList.remove('show'), ms);
+    }
+
+    function fmtBytes(b) {
+        if (b < 1024) return b + ' B';
+        if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+        return (b / 1048576).toFixed(2) + ' MB';
+    }
+
+    function makeCanvas(w, h) {
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(w));
+        c.height = Math.max(1, Math.round(h));
+        return c;
+    }
+
+    /* =========================================================
+       Jobs (progress + cancel)
+       ========================================================= */
+    function startJob() {
+        job = { cancelled: false };
+        progressContainer.style.display = 'block';
+        progressFill.style.width = '0%';
+        setBusy(true);
+        return job;
+    }
+
+    function endJob() {
+        job = null;
+        progressContainer.style.display = 'none';
+        setBusy(false);
+    }
+
+    function setProgress(text, frac) {
+        progressText.textContent = text;
+        progressFill.style.width = Math.round(clamp(frac, 0, 1) * 100) + '%';
+    }
+
+    function setBusy(b) {
+        $('download-all-zip').disabled = b;
+        $('download-current').disabled = b;
+    }
+
+    $('cancel-btn').addEventListener('click', () => { if (job) job.cancelled = true; });
+
+    /* =========================================================
+       File intake (PDF / images / ZIP, batch)
+       ========================================================= */
     dropZone.addEventListener('click', () => fileInput.click());
-    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
     dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
-    dropZone.addEventListener('drop', (e) => {
+    dropZone.addEventListener('drop', e => {
         e.preventDefault();
         dropZone.classList.remove('dragover');
-        if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+        if (e.dataTransfer.files.length > 0) handleFiles([...e.dataTransfer.files]);
+    });
+    fileInput.addEventListener('change', e => {
+        if (e.target.files.length > 0) handleFiles([...e.target.files]);
+        fileInput.value = '';
     });
 
-    fileInput.addEventListener('change', (e) => {
-        if (e.target.files.length > 0) handleFile(e.target.files[0]);
-    });
+    const IMG_EXT = /\.(png|jpe?g|webp|gif|bmp)$/i;
+    const kindOf = (name, type = '') => {
+        if (type === 'application/pdf' || /\.pdf$/i.test(name)) return 'pdf';
+        if (/zip/.test(type) || /\.zip$/i.test(name)) return 'zip';
+        if (type.startsWith('image/') || IMG_EXT.test(name)) return 'image';
+        return null;
+    };
+    const baseName = n => n.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '');
 
-    thresholdInput.addEventListener('input', (e) => {
-        thresholdVal.textContent = e.target.value;
-        if (processedPages.length > 0) reprocessAllCropping();
-    });
+    async function handleFiles(files) {
+        if (job) return toast(t('busy'));
+        const myJob = startJob();
+        setProgress(t('reading'), 0);
+        const skipped = [];
+        let entries = [];
 
-    function handleFile(file) {
-        if (file.type !== 'application/pdf') return alert('يرجى اختيار ملف PDF فقط.');
-
-        resultsGrid.innerHTML = '';
-        processedPages = [];
-        progressContainer.style.display = 'block';
-        controls.style.display = 'none';
-
-        const reader = new FileReader();
-        reader.onload = async function(e) {
-            currentPdfArrayBuffer = e.target.result;
-            try {
-                const pdf = await pdfjsLib.getDocument(new Uint8Array(currentPdfArrayBuffer)).promise;
-                const totalPages = pdf.numPages;
-                
-                for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
-                    progressText.textContent = `جاري معالجة الصفحة ${pageNum} من أصل ${totalPages}...`;
-                    progressFill.style.width = `${Math.round((pageNum / totalPages) * 100)}%`;
-
-                    const pageData = await renderAndCropPage(pdf, pageNum);
-                    processedPages.push(pageData);
-                    renderCard(pageData, pageNum);
-                }
-
-                progressContainer.style.display = 'none';
-                controls.style.display = 'flex';
-            } catch (err) {
-                progressContainer.style.display = 'none';
-                alert('حدث خطأ أثناء معالجة الـ PDF: ' + err.message);
+        try {
+            // Expand ZIP archives into their PDFs/images
+            for (const f of files) {
+                const k = kindOf(f.name, f.type);
+                if (k === 'zip') {
+                    if (!window.JSZip) { skipped.push(f.name); continue; }
+                    try {
+                        const zip = await JSZip.loadAsync(f);
+                        if (myJob.cancelled) throw CANCEL;
+                        const names = Object.keys(zip.files)
+                            .filter(n => !zip.files[n].dir && !/(^|\/)(__MACOSX|\.)/.test(n))
+                            .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+                        for (const n of names) {
+                            const kk = kindOf(n);
+                            if (kk === 'pdf' || kk === 'image') {
+                                const blob = await zip.files[n].async('blob');
+                                if (myJob.cancelled) throw CANCEL;
+                                entries.push({ name: n.replace(/^.*\//, ''), kind: kk, blob });
+                            } else skipped.push(n);
+                        }
+                    } catch (err) { skipped.push(f.name); }
+                } else if (k) {
+                    entries.push({ name: f.name, kind: k, blob: f });
+                } else skipped.push(f.name);
+                if (myJob.cancelled) throw CANCEL;
             }
-        };
-        reader.readAsArrayBuffer(file);
+
+            const F = entries.length;
+            let added = 0;
+            for (let fi = 0; fi < F; fi++) {
+                const en = entries[fi];
+                if (myJob.cancelled) throw CANCEL;
+                fileCount++;
+                try {
+                    if (en.kind === 'pdf') {
+                        if (!window.pdfjsLib) throw new Error('PDF.js');
+                        const buf = await en.blob.arrayBuffer();
+                        const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+                        const P = pdf.numPages;
+                        for (let p = 1; p <= P; p++) {
+                            if (myJob.cancelled) { pdf.destroy(); throw CANCEL; }
+                            setProgress(t('loading', { f: fi + 1, F, p, P }), (fi + (p - 1) / P) / F);
+                            const source = await renderPdfPage(pdf, p);
+                            if (myJob.cancelled) { source.width = source.height = 0; pdf.destroy(); throw CANCEL; }
+                            addItem({ source, fileName: en.name, page: p, pageCount: P });
+                            added++;
+                            await yieldUI();
+                        }
+                        pdf.destroy();
+                    } else {
+                        setProgress(t('loading', { f: fi + 1, F, p: 1, P: 1 }), fi / F);
+                        const source = await loadImageToCanvas(en.blob);
+                        if (myJob.cancelled) { source.width = source.height = 0; throw CANCEL; }
+                        addItem({ source, fileName: en.name, page: null, pageCount: 1 });
+                        added++;
+                        await yieldUI();
+                    }
+                } catch (err) {
+                    if (err === CANCEL) throw err;
+                    console.error(err);
+                    toast(t('errorFile', { name: en.name, msg: err.message || err }), 5000);
+                }
+            }
+            setProgress('', 1);
+            if (skipped.length) toast(t('unsupported', { names: skipped.slice(0, 5).join('، ') + (skipped.length > 5 ? '…' : '') }), 5000);
+        } catch (err) {
+            if (err === CANCEL) toast(items.length ? t('cancelledKept', { n: items.length }) : t('cancelled'));
+            else { console.error(err); toast(String(err.message || err), 5000); }
+        } finally {
+            if (job === myJob) {
+                endJob();
+                refreshAllText();
+                scheduleEstimate();
+            }
+        }
     }
 
-    async function renderAndCropPage(pdf, pageNum) {
+    async function renderPdfPage(pdf, pageNum) {
         const page = await pdf.getPage(pageNum);
-        const scale = 2.0; // موازنة مثالية بين السرعة العالية ودقة الوضوح الممتازة
-        const viewport = page.getViewport({ scale: scale });
-
-        const canvas = document.createElement('canvas');
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
+        const base = page.getViewport({ scale: 1 });
+        // 2x scale = balance between speed and sharpness, capped for mobile canvas limits
+        const scale = Math.min(2.0, Math.sqrt(MAX_AREA / (base.width * base.height)));
+        const viewport = page.getViewport({ scale });
+        const canvas = makeCanvas(viewport.width, viewport.height);
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
-
-        await page.render({ canvasContext: ctx, viewport: viewport }).promise;
-
-        const croppedCanvas = cropPassportCanvas(canvas);
-
-        return { pageNum: pageNum, originalCanvas: canvas, croppedCanvas: croppedCanvas };
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        page.cleanup();
+        return canvas;
     }
 
-    // خوارزمية قص سريعة تحلل البكسلات بقفزات ذكية (Step Sampling) لزيادة السرعة بنسبة 75%
-    function cropPassportCanvas(sourceCanvas) {
-        const ctx = sourceCanvas.getContext('2d');
+    function loadImageToCanvas(blob) {
+        return new Promise((resolve, reject) => {
+            const url = URL.createObjectURL(blob);
+            const img = new Image();
+            img.onload = () => {
+                let w = img.naturalWidth, h = img.naturalHeight;
+                const s = Math.min(1, Math.sqrt(MAX_AREA / (w * h)));
+                const c = makeCanvas(w * s, h * s);
+                const ctx = c.getContext('2d', { willReadFrequently: true });
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(0, 0, c.width, c.height);
+                ctx.drawImage(img, 0, 0, c.width, c.height);
+                URL.revokeObjectURL(url);
+                resolve(c);
+            };
+            img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image decode failed')); };
+            img.src = url;
+        });
+    }
+
+    function addItem({ source, fileName, page, pageCount }) {
+        const item = {
+            id: ++idCounter,
+            seq: ++seqCounter,
+            fileName,
+            baseName: baseName(fileName),
+            page, pageCount,
+            source,
+            autoRect: null,
+            settings: defaultSettings(),
+            version: 0,
+            out: null,
+            est: null,
+            card: null
+        };
+        item.autoRect = detectCropRect(source);
+        items.push(item);
+        createCard(item);
+        updateCard(item);
+        controls.style.display = 'flex';
+        workspace.classList.add('show');
+        exportPanel.classList.add('show');
+        dropZone.classList.add('compact');
+        if (!cur) select(item);
+        else refreshNav();
+    }
+
+    /* =========================================================
+       Auto crop detection (original fast step-sampling algorithm)
+       ========================================================= */
+    function detectCropRect(sourceCanvas) {
+        const ctx = sourceCanvas.getContext('2d', { willReadFrequently: true });
         const width = sourceCanvas.width;
         const height = sourceCanvas.height;
-        const imgData = ctx.getImageData(0, 0, width, height);
-        const data = imgData.data;
+        const data = ctx.getImageData(0, 0, width, height).data;
         const threshold = parseInt(thresholdInput.value, 10);
 
         let minX = width, minY = height, maxX = 0, maxY = 0, found = false;
@@ -382,7 +1435,7 @@
         for (let y = 0; y < height; y += step) {
             for (let x = 0; x < width; x += step) {
                 const idx = (y * width + x) * 4;
-                if (data[idx] < threshold || data[idx+1] < threshold || data[idx+2] < threshold) {
+                if (data[idx] < threshold || data[idx + 1] < threshold || data[idx + 2] < threshold) {
                     if (x < minX) minX = x;
                     if (x > maxX) maxX = x;
                     if (y < minY) minY = y;
@@ -401,101 +1454,1012 @@
         } else {
             minX = 0; minY = 0; maxX = width; maxY = height;
         }
-
-        const cropWidth = maxX - minX;
-        const cropHeight = maxY - minY;
-
-        const croppedCanvas = document.createElement('canvas');
-        croppedCanvas.width = cropWidth;
-        croppedCanvas.height = cropHeight;
-
-        croppedCanvas.getContext('2d').drawImage(
-            sourceCanvas, minX, minY, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight
-        );
-
-        return croppedCanvas;
+        return { x: minX, y: minY, w: Math.max(1, maxX - minX), h: Math.max(1, maxY - minY) };
     }
 
-    function renderCard(pageData, pageNum) {
+    let thresholdTimer = null;
+    thresholdInput.addEventListener('input', e => {
+        thresholdVal.textContent = e.target.value;
+        clearTimeout(thresholdTimer);
+        thresholdTimer = setTimeout(() => {
+            items.forEach(it => {
+                it.autoRect = detectCropRect(it.source);
+                if (!it.settings.crop) invalidate(it);
+            });
+            refreshAfterChange(items);
+        }, 150);
+    });
+
+    /* =========================================================
+       Processing pipeline: crop → rotate/flip/tilt → orient → resize → enhance
+       ========================================================= */
+    const effCrop = it => it.settings.crop || it.autoRect;
+    const fullRect = it => ({ x: 0, y: 0, w: it.source.width, h: it.source.height });
+
+    function geom(it) {
+        const s = it.settings;
+        const r = effCrop(it);
+        const q = ((s.rot % 360) + 360) % 360;
+        let angle = s.rot + s.tilt;
+        const swapped = q === 90 || q === 270;
+        const ow = swapped ? r.h : r.w, oh = swapped ? r.w : r.h;
+        if ((s.orient === 'portrait' && ow > oh) || (s.orient === 'landscape' && oh > ow)) angle += 90;
+        const rad = angle * Math.PI / 180;
+        const cos = Math.abs(Math.cos(rad)), sin = Math.abs(Math.sin(rad));
+        return {
+            r, rad,
+            W: Math.max(1, Math.round(r.w * cos + r.h * sin)),
+            H: Math.max(1, Math.round(r.w * sin + r.h * cos))
+        };
+    }
+
+    function targetDims(it, g) {
+        const rs = it.settings.resize;
+        let w = g.W, h = g.H;
+        if (rs.mode === 'px' && rs.w > 0) {
+            w = rs.w;
+            h = rs.lock || !(rs.h > 0) ? Math.round(rs.w * g.H / g.W) : rs.h;
+        } else if (rs.mode === 'pct' && rs.pct > 0) {
+            w = g.W * rs.pct / 100;
+            h = g.H * rs.pct / 100;
+        }
+        w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
+        const s = Math.min(1, Math.sqrt(MAX_AREA / (w * h)));
+        return { w: Math.max(1, Math.round(w * s)), h: Math.max(1, Math.round(h * s)) };
+    }
+
+    function render(it) {
+        const s = it.settings;
+        const g = geom(it);
+        let c = makeCanvas(g.W, g.H);
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.translate(c.width / 2, c.height / 2);
+        ctx.scale(s.flipH ? -1 : 1, s.flipV ? -1 : 1);
+        ctx.rotate(g.rad);
+        ctx.drawImage(it.source, g.r.x, g.r.y, g.r.w, g.r.h, -g.r.w / 2, -g.r.h / 2, g.r.w, g.r.h);
+
+        const td = targetDims(it, g);
+        if (td.w !== c.width || td.h !== c.height) c = resizeCanvas(c, td.w, td.h);
+        applyAdjust(c, s);
+        return c;
+    }
+
+    function resizeCanvas(src, w, h) {
+        let curC = src;
+        // step-down halving for better quality when shrinking a lot
+        while (curC.width / 2 >= w && curC.height / 2 >= h) {
+            const half = makeCanvas(curC.width / 2, curC.height / 2);
+            const hc = half.getContext('2d');
+            hc.imageSmoothingQuality = 'high';
+            hc.drawImage(curC, 0, 0, half.width, half.height);
+            curC = half;
+        }
+        const out = makeCanvas(w, h);
+        const oc = out.getContext('2d');
+        oc.imageSmoothingEnabled = true;
+        oc.imageSmoothingQuality = 'high';
+        oc.drawImage(curC, 0, 0, w, h);
+        return out;
+    }
+
+    function applyAdjust(c, s) {
+        const tone = s.filter !== 'none' || s.brightness !== 0 || s.contrast !== 0;
+        if (!tone && !(s.sharpness > 0)) return;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        const w = c.width, h = c.height;
+        const img = ctx.getImageData(0, 0, w, h);
+        const d = img.data;
+
+        if (s.sharpness > 0 && w > 2 && h > 2) {
+            const a = s.sharpness / 100 * 1.2;
+            const k = 1 + 4 * a;
+            const src = new Uint8ClampedArray(d);
+            const row = w * 4;
+            for (let y = 1; y < h - 1; y++) {
+                for (let x = 1; x < w - 1; x++) {
+                    const i = y * row + x * 4;
+                    for (let ch = 0; ch < 3; ch++) {
+                        const j = i + ch;
+                        d[j] = k * src[j] - a * (src[j - 4] + src[j + 4] + src[j - row] + src[j + row]);
+                    }
+                }
+            }
+        }
+
+        if (tone) {
+            const B = s.brightness * 2.55;
+            const C = s.contrast * 2.55;
+            const f = (259 * (C + 255)) / (255 * (259 - C));
+            const lut = new Uint8ClampedArray(256);
+            for (let i = 0; i < 256; i++) lut[i] = f * (i - 128) + 128 + B;
+            const gray = s.filter === 'gray', bw = s.filter === 'bw';
+            for (let i = 0; i < d.length; i += 4) {
+                let r = lut[d[i]], g = lut[d[i + 1]], b = lut[d[i + 2]];
+                if (gray || bw) {
+                    let y = 0.299 * r + 0.587 * g + 0.114 * b;
+                    if (bw) y = y >= 128 ? 255 : 0;
+                    r = g = b = y;
+                }
+                d[i] = r; d[i + 1] = g; d[i + 2] = b;
+            }
+        }
+        ctx.putImageData(img, 0, 0);
+    }
+
+    function invalidate(it) {
+        it.version++;
+        it.out = null;
+        it.est = null;
+    }
+
+    function getOut(it) {
+        if (!it.out) it.out = render(it);
+        return it.out;
+    }
+
+    /* =========================================================
+       Cards (results grid)
+       ========================================================= */
+    function itemLabel(it) {
+        return it.page ? `${it.baseName} — ${t('page')} ${it.page}/${it.pageCount}` : `${it.baseName} — ${t('image')}`;
+    }
+
+    function createCard(it) {
         const card = document.createElement('div');
         card.className = 'card';
-
-        const cardHeader = document.createElement('div');
-        cardHeader.className = 'card-header';
-        cardHeader.innerHTML = `<span>صفحة / جواز #${pageNum}</span><span>${pageData.croppedCanvas.width}x${pageData.croppedCanvas.height} px</span>`;
-
-        const imgWrapper = document.createElement('div');
-        imgWrapper.className = 'preview-img-wrapper';
-
-        const img = document.createElement('img');
-        img.id = `img-preview-${pageNum}`;
-        img.src = pageData.croppedCanvas.toDataURL('image/png');
-
-        imgWrapper.appendChild(img);
-
-        const actions = document.createElement('div');
-        actions.className = 'card-actions';
-
-        const btnPng = document.createElement('button');
-        btnPng.className = 'btn';
-        btnPng.textContent = 'تحميل PNG';
-        btnPng.onclick = () => downloadSingle(pageData.croppedCanvas, pageNum, 'png');
-
-        const btnJpg = document.createElement('button');
-        btnJpg.className = 'btn btn-blue';
-        btnJpg.textContent = 'تحميل JPG';
-        btnJpg.onclick = () => downloadSingle(pageData.croppedCanvas, pageNum, 'jpg');
-
-        actions.appendChild(btnPng);
-        actions.appendChild(btnJpg);
-
-        card.appendChild(cardHeader);
-        card.appendChild(imgWrapper);
-        card.appendChild(actions);
-
+        card.innerHTML = `
+            <div class="card-header"><span class="name"></span><span class="dims"></span></div>
+            <div class="preview-img-wrapper"><canvas></canvas></div>
+            <div class="card-actions">
+                <button type="button" class="btn btn-ghost btn-sm" data-act="earlier"><span class="mirror">←</span></button>
+                <button type="button" class="btn btn-ghost btn-sm" data-act="later"><span class="mirror">→</span></button>
+                <button type="button" class="btn btn-sm" data-act="download">⬇</button>
+                <button type="button" class="btn btn-danger btn-sm" data-act="remove">✕</button>
+            </div>`;
+        card.addEventListener('click', e => {
+            const btn = e.target.closest('button[data-act]');
+            if (!btn) {
+                select(it);
+                if (window.matchMedia('(max-width: 960px)').matches) workspace.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                return;
+            }
+            e.stopPropagation();
+            const act = btn.dataset.act;
+            if (act === 'earlier') moveItem(it, -1);
+            else if (act === 'later') moveItem(it, 1);
+            else if (act === 'download') downloadSingle(it);
+            else if (act === 'remove') removeItem(it);
+        });
+        it.card = card;
         resultsGrid.appendChild(card);
+        updateCardText(it);
     }
 
-    function reprocessAllCropping() {
-        processedPages.forEach(item => {
-            item.croppedCanvas = cropPassportCanvas(item.originalCanvas);
-            const img = document.getElementById(`img-preview-${item.pageNum}`);
-            if (img) img.src = item.croppedCanvas.toDataURL('image/png');
-        });
+    function updateCardText(it) {
+        if (!it.card) return;
+        const idx = items.indexOf(it) + 1;
+        const name = it.card.querySelector('.name');
+        name.textContent = `#${idx} ${itemLabel(it)}`;
+        name.title = it.fileName;
+        const btns = it.card.querySelectorAll('button[data-act]');
+        const titles = { earlier: 'moveEarlier', later: 'moveLater', download: 'downloadOne', remove: 'remove' };
+        btns.forEach(b => { b.title = t(titles[b.dataset.act]); b.setAttribute('aria-label', b.title); });
+        it.card.classList.toggle('selected', it === cur);
     }
 
-    function downloadSingle(canvas, pageNum, format) {
-        const link = document.createElement('a');
-        link.download = `passport_page_${pageNum}.${format}`;
-        link.href = canvas.toDataURL(format === 'png' ? 'image/png' : 'image/jpeg', 0.95);
-        link.click();
+    function updateCard(it) {
+        if (!it.card) return;
+        const out = it === cur ? getOut(it) : render(it);
+        const thumb = it.card.querySelector('canvas');
+        const s = Math.min(1, 360 / Math.max(out.width, out.height));
+        thumb.width = Math.max(1, Math.round(out.width * s));
+        thumb.height = Math.max(1, Math.round(out.height * s));
+        const tc = thumb.getContext('2d');
+        tc.imageSmoothingQuality = 'high';
+        tc.drawImage(out, 0, 0, thumb.width, thumb.height);
+        it.card.querySelector('.dims').textContent = `${out.width}×${out.height}`;
     }
 
-    // ضغط وتحميل كافة الجوازات بملف ZIP واحد
-    btnDownloadZip.addEventListener('click', async () => {
-        if (processedPages.length === 0) return;
+    function reorderCards() {
+        items.forEach(it => resultsGrid.appendChild(it.card));
+        items.forEach(updateCardText);
+        refreshNav();
+        scheduleEstimate();
+    }
 
-        btnDownloadZip.disabled = true;
-        btnDownloadZip.textContent = 'جاري ضغط الملفات...';
+    function moveItem(it, dir) {
+        const i = items.indexOf(it), j = i + dir;
+        if (j < 0 || j >= items.length) return;
+        [items[i], items[j]] = [items[j], items[i]];
+        reorderCards();
+    }
 
-        const zip = new JSZip();
-        const folder = zip.folder("passports");
+    function removeItem(it) {
+        const i = items.indexOf(it);
+        if (i < 0) return;
+        items.splice(i, 1);
+        it.card.remove();
+        it.source.width = it.source.height = 0;
+        if (cur === it) {
+            cur = null;
+            if (items.length) select(items[Math.min(i, items.length - 1)]);
+        }
+        if (!items.length) return resetAll();
+        reorderCards();
+        refreshSummary();
+    }
 
-        processedPages.forEach((item) => {
-            const dataUrl = item.croppedCanvas.toDataURL('image/png');
-            const base64Data = dataUrl.replace(/^data:image\/png;base64,/, "");
-            folder.file(`passport_page_${item.pageNum}.png`, base64Data, { base64: true });
-        });
-
-        const content = await zip.generateAsync({ type: "blob" });
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(content);
-        link.download = "passports_extracted.zip";
-        link.click();
-
-        btnDownloadZip.disabled = false;
-        btnDownloadZip.textContent = '📦 تحميل جميع الجوازات (ZIP)';
+    $('sort-select').addEventListener('change', e => {
+        const v = e.target.value;
+        const coll = new Intl.Collator(lang, { numeric: true, sensitivity: 'base' });
+        const key = it => it.fileName + '\u0000' + String(it.page || 0).padStart(5, '0');
+        if (v === 'original') items.sort((a, b) => a.seq - b.seq);
+        else if (v === 'nameAsc') items.sort((a, b) => coll.compare(key(a), key(b)));
+        else if (v === 'nameDesc') items.sort((a, b) => coll.compare(key(b), key(a)));
+        else if (v === 'reverse') items.reverse();
+        reorderCards();
     });
+
+    /* =========================================================
+       Selection & navigation
+       ========================================================= */
+    function select(it) {
+        if (cur && cur !== it) cur.out = null; // free memory of previous output
+        cur = it;
+        items.forEach(x => x.card && x.card.classList.toggle('selected', x === cur));
+        refreshNav();
+        syncTools();
+        zoom = 1;
+        renderViewer(true);
+        scheduleEstimate();
+    }
+
+    function refreshNav() {
+        const sel = $('nav-select');
+        sel.innerHTML = '';
+        items.forEach((it, i) => {
+            const o = document.createElement('option');
+            o.value = it.id;
+            o.textContent = `${i + 1}. ${itemLabel(it)}`;
+            sel.appendChild(o);
+        });
+        if (cur) sel.value = cur.id;
+        const idx = cur ? items.indexOf(cur) : -1;
+        $('nav-pos').textContent = `${idx + 1} / ${items.length}`;
+        $('prev-btn').disabled = idx <= 0;
+        $('next-btn').disabled = idx < 0 || idx >= items.length - 1;
+    }
+
+    function go(delta) {
+        if (!cur) return;
+        const j = items.indexOf(cur) + delta;
+        if (j >= 0 && j < items.length) select(items[j]);
+    }
+
+    $('prev-btn').addEventListener('click', () => go(-1));
+    $('next-btn').addEventListener('click', () => go(1));
+    $('nav-select').addEventListener('change', e => {
+        const it = items.find(x => String(x.id) === e.target.value);
+        if (it) select(it);
+    });
+
+    document.addEventListener('keydown', e => {
+        if (!cur || e.target.closest('input, select, textarea')) return;
+        const rtl = document.documentElement.dir === 'rtl';
+        if (e.key === 'PageDown' || e.key === (rtl ? 'ArrowLeft' : 'ArrowRight')) { go(1); e.preventDefault(); }
+        else if (e.key === 'PageUp' || e.key === (rtl ? 'ArrowRight' : 'ArrowLeft')) { go(-1); e.preventDefault(); }
+        else if (e.key === '+' || e.key === '=') zoomStep(1);
+        else if (e.key === '-') zoomStep(-1);
+    });
+
+    /* =========================================================
+       Viewer: preview / crop modes and zoom
+       ========================================================= */
+    let viewKey = '';
+    let rafPending = false;
+
+    function renderViewer(force) {
+        if (!cur) return;
+        const key = mode === 'crop' ? `crop:${cur.id}` : `prev:${cur.id}:${cur.version}`;
+        if (force || key !== viewKey) {
+            const srcC = mode === 'crop' ? cur.source : getOut(cur);
+            viewCanvas.width = srcC.width;
+            viewCanvas.height = srcC.height;
+            viewCanvas.getContext('2d').drawImage(srcC, 0, 0);
+            viewKey = key;
+        }
+        stage.classList.toggle('cropping', mode === 'crop');
+        applyZoom();
+        updateCropBox();
+        updateViewInfo();
+    }
+
+    function scheduleViewer() {
+        if (rafPending) return;
+        rafPending = true;
+        requestAnimationFrame(() => { rafPending = false; renderViewer(); });
+    }
+
+    function fitScale() {
+        const cs = getComputedStyle(viewer);
+        const vw = viewer.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        const vh = viewer.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+        return Math.min(vw / viewCanvas.width, vh / viewCanvas.height);
+    }
+
+    function applyZoom() {
+        const w = Math.max(20, viewCanvas.width * fitScale() * zoom);
+        stage.style.width = w + 'px';
+        $('zoom-val').textContent = Math.round(zoom * 100) + '%';
+        $('zoom-out').disabled = zoom <= ZOOMS[0];
+        $('zoom-in').disabled = zoom >= ZOOMS[ZOOMS.length - 1];
+    }
+
+    function zoomStep(dir) {
+        if (dir > 0) zoom = ZOOMS.find(z => z > zoom + 1e-6) ?? zoom;
+        else zoom = [...ZOOMS].reverse().find(z => z < zoom - 1e-6) ?? zoom;
+        applyZoom();
+    }
+
+    $('zoom-in').addEventListener('click', () => zoomStep(1));
+    $('zoom-out').addEventListener('click', () => zoomStep(-1));
+    $('zoom-fit').addEventListener('click', () => { zoom = 1; applyZoom(); });
+    viewer.addEventListener('wheel', e => {
+        if (!e.ctrlKey && !e.metaKey) return;
+        e.preventDefault();
+        zoomStep(e.deltaY < 0 ? 1 : -1);
+    }, { passive: false });
+    window.addEventListener('resize', () => { if (cur) applyZoom(); });
+
+    $('mode-toggle').addEventListener('click', e => {
+        const b = e.target.closest('button[data-mode]');
+        if (!b) return;
+        setMode(b.dataset.mode);
+    });
+
+    function setMode(m) {
+        mode = m;
+        $('mode-toggle').querySelectorAll('button').forEach(x => x.classList.toggle('active', x.dataset.mode === mode));
+        renderViewer();
+    }
+
+    function updateViewInfo() {
+        if (!cur) return;
+        const g = geom(cur);
+        const td = targetDims(cur, g);
+        $('view-info').textContent = `${itemLabel(cur)} • ${td.w}×${td.h} px`;
+        $('view-hint').textContent = mode === 'crop' ? t('cropHint') : t('previewHint');
+    }
+
+    /* ---------- Crop overlay interactions ---------- */
+    function lockedRatio(it) {
+        const def = RATIOS.find(r => r.id === it.settings.ratio);
+        if (!def || !def.r) return null;
+        const q = ((it.settings.rot % 360) + 360) % 360;
+        return (q === 90 || q === 270) ? 1 / def.r : def.r;
+    }
+
+    function fitRatio(rect, r, W, H) {
+        let w = rect.w, h = rect.h;
+        if (w / h > r) w = h * r; else h = w / r;
+        w = Math.min(w, W); h = Math.min(h, H);
+        if (w / h > r) w = h * r; else h = w / r;
+        const x = clamp(rect.x + (rect.w - w) / 2, 0, W - w);
+        const y = clamp(rect.y + (rect.h - h) / 2, 0, H - h);
+        return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+    }
+
+    function updateCropBox() {
+        if (!cur || mode !== 'crop') return;
+        const r = effCrop(cur);
+        const W = cur.source.width, H = cur.source.height;
+        cropBox.style.left = (r.x / W * 100) + '%';
+        cropBox.style.top = (r.y / H * 100) + '%';
+        cropBox.style.width = (r.w / W * 100) + '%';
+        cropBox.style.height = (r.h / H * 100) + '%';
+        cropBox.classList.toggle('locked', !!lockedRatio(cur));
+    }
+
+    let drag = null;
+
+    function toSrc(e) {
+        const rect = viewCanvas.getBoundingClientRect();
+        return {
+            x: clamp((e.clientX - rect.left) / rect.width * cur.source.width, 0, cur.source.width),
+            y: clamp((e.clientY - rect.top) / rect.height * cur.source.height, 0, cur.source.height)
+        };
+    }
+
+    stage.addEventListener('pointerdown', e => {
+        if (mode !== 'crop' || !cur || e.button > 0) return;
+        const p = toSrc(e);
+        const handle = e.target.dataset && e.target.dataset.handle;
+        const rect = { ...effCrop(cur) };
+        if (handle) drag = { type: 'resize', handle, start: p, rect };
+        else if (e.target === cropBox) drag = { type: 'move', start: p, rect };
+        else drag = { type: 'new', start: p, rect: { x: p.x, y: p.y, w: 0, h: 0 } };
+        if (cur.settings.ratio === 'auto') cur.settings.ratio = 'free';
+        stage.setPointerCapture(e.pointerId);
+        e.preventDefault();
+    });
+
+    stage.addEventListener('pointermove', e => {
+        if (!drag || !cur) return;
+        const p = toSrc(e);
+        const W = cur.source.width, H = cur.source.height;
+        const r = lockedRatio(cur);
+        let { x, y, w, h } = drag.rect;
+
+        if (drag.type === 'move') {
+            x = clamp(x + p.x - drag.start.x, 0, W - w);
+            y = clamp(y + p.y - drag.start.y, 0, H - h);
+        } else if (r && (drag.type === 'new' || drag.handle.length === 2)) {
+            let ax, ay, dx, dy;
+            if (drag.type === 'new') {
+                ax = drag.start.x; ay = drag.start.y;
+                dx = p.x >= ax ? 1 : -1; dy = p.y >= ay ? 1 : -1;
+            } else {
+                dx = drag.handle.includes('e') ? 1 : -1;
+                dy = drag.handle.includes('s') ? 1 : -1;
+                ax = dx > 0 ? drag.rect.x : drag.rect.x + drag.rect.w;
+                ay = dy > 0 ? drag.rect.y : drag.rect.y + drag.rect.h;
+            }
+            w = Math.max(MIN_CROP, (p.x - ax) * dx);
+            h = Math.max(MIN_CROP, (p.y - ay) * dy);
+            if (w / h > r) h = w / r; else w = h * r;
+            const maxW = dx > 0 ? W - ax : ax, maxH = dy > 0 ? H - ay : ay;
+            if (w > maxW) { w = maxW; h = w / r; }
+            if (h > maxH) { h = maxH; w = h * r; }
+            x = dx > 0 ? ax : ax - w;
+            y = dy > 0 ? ay : ay - h;
+        } else if (drag.type === 'new') {
+            x = Math.min(drag.start.x, p.x); y = Math.min(drag.start.y, p.y);
+            w = Math.abs(p.x - drag.start.x); h = Math.abs(p.y - drag.start.y);
+        } else {
+            let L = x, T = y, R = x + w, B = y + h;
+            const hd = drag.handle;
+            if (hd.includes('w')) L = clamp(p.x, 0, R - MIN_CROP);
+            if (hd.includes('e')) R = clamp(p.x, L + MIN_CROP, W);
+            if (hd.includes('n')) T = clamp(p.y, 0, B - MIN_CROP);
+            if (hd.includes('s')) B = clamp(p.y, T + MIN_CROP, H);
+            x = L; y = T; w = R - L; h = B - T;
+        }
+        if (w < MIN_CROP || h < MIN_CROP) return;
+        cur.settings.crop = { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+        invalidate(cur);
+        updateCropBox();
+        updateViewInfo();
+    });
+
+    const endDrag = () => {
+        if (!drag) return;
+        drag = null;
+        syncTools();
+        refreshAfterChange([cur]);
+    };
+    stage.addEventListener('pointerup', endDrag);
+    stage.addEventListener('pointercancel', endDrag);
+
+    /* =========================================================
+       Tools panel
+       ========================================================= */
+    function renderRatioChips() {
+        const box = $('ratio-chips');
+        box.innerHTML = '';
+        RATIOS.forEach(r => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'chip';
+            b.dataset.ratio = r.id;
+            b.textContent = r.key ? t(r.key) : r.label;
+            box.appendChild(b);
+        });
+        syncTools();
+    }
+
+    $('ratio-chips').addEventListener('click', e => {
+        const b = e.target.closest('button[data-ratio]');
+        if (!b || !cur) return;
+        setRatio(cur, b.dataset.ratio);
+        if (b.dataset.ratio !== 'auto' && b.dataset.ratio !== 'free' && mode !== 'crop') setMode('crop');
+        change();
+    });
+
+    function setRatio(it, id) {
+        const s = it.settings;
+        s.ratio = id;
+        if (id === 'auto') { s.crop = null; }
+        else if (id !== 'free') {
+            const r = lockedRatio(it);
+            s.crop = fitRatio(effCrop(it), r, it.source.width, it.source.height);
+        }
+        invalidate(it);
+    }
+
+    $('crop-auto').addEventListener('click', () => { if (!cur) return; setRatio(cur, 'auto'); change(); });
+    $('crop-full').addEventListener('click', () => {
+        if (!cur) return;
+        cur.settings.ratio = 'free';
+        cur.settings.crop = fullRect(cur);
+        invalidate(cur);
+        change();
+    });
+
+    function rotateBy(it, deg) {
+        const s = it.settings;
+        s.rot = (((s.rot + deg) % 360) + 360) % 360;
+        // keep fixed-ratio crops consistent with the new output orientation
+        if (s.crop && lockedRatio(it)) s.crop = fitRatio(s.crop, lockedRatio(it), it.source.width, it.source.height);
+        invalidate(it);
+    }
+
+    $('rot-cw').addEventListener('click', () => { if (cur) { rotateBy(cur, 90); change(); } });
+    $('rot-ccw').addEventListener('click', () => { if (cur) { rotateBy(cur, -90); change(); } });
+    $('flip-h').addEventListener('click', () => { if (cur) { cur.settings.flipH = !cur.settings.flipH; invalidate(cur); change(); } });
+    $('flip-v').addEventListener('click', () => { if (cur) { cur.settings.flipV = !cur.settings.flipV; invalidate(cur); change(); } });
+
+    $('tilt').addEventListener('input', e => {
+        if (!cur) return;
+        cur.settings.tilt = parseFloat(e.target.value);
+        $('tilt-val').textContent = cur.settings.tilt + '°';
+        invalidate(cur);
+        change({ live: true });
+    });
+    $('tilt').addEventListener('change', () => change());
+    $('tilt-reset').addEventListener('click', () => { if (!cur) return; cur.settings.tilt = 0; invalidate(cur); change(); });
+
+    bindSegmented('orient-toggle', v => { cur.settings.orient = v; invalidate(cur); change(); });
+    bindSegmented('filter-toggle', v => { cur.settings.filter = v; invalidate(cur); change(); });
+    bindSegmented('resize-mode', v => {
+        const rs = cur.settings.resize;
+        rs.mode = v;
+        if (v === 'px' && !(rs.w > 0)) {
+            const g = geom(cur);
+            rs.w = g.W; rs.h = g.H;
+        }
+        invalidate(cur);
+        change();
+    });
+
+    function bindSegmented(id, fn) {
+        $(id).addEventListener('click', e => {
+            const b = e.target.closest('button[data-v]');
+            if (b && cur) fn(b.dataset.v);
+        });
+    }
+
+    $('rs-w').addEventListener('input', e => {
+        if (!cur) return;
+        const rs = cur.settings.resize;
+        rs.w = Math.min(10000, parseInt(e.target.value, 10) || 0);
+        if (rs.lock && rs.w > 0) {
+            const g = geom(cur);
+            rs.h = Math.round(rs.w * g.H / g.W);
+            $('rs-h').value = rs.h;
+        }
+        invalidate(cur);
+        change({ live: true, skipSync: true });
+    });
+    $('rs-h').addEventListener('input', e => {
+        if (!cur) return;
+        const rs = cur.settings.resize;
+        rs.h = Math.min(10000, parseInt(e.target.value, 10) || 0);
+        if (rs.lock && rs.h > 0) {
+            const g = geom(cur);
+            rs.w = Math.round(rs.h * g.W / g.H);
+            $('rs-w').value = rs.w;
+        }
+        invalidate(cur);
+        change({ live: true, skipSync: true });
+    });
+    ['rs-w', 'rs-h', 'rs-pct'].forEach(id => $(id).addEventListener('change', () => change()));
+    $('rs-lock').addEventListener('change', e => {
+        if (!cur) return;
+        const rs = cur.settings.resize;
+        rs.lock = e.target.checked;
+        if (rs.lock && rs.w > 0) { const g = geom(cur); rs.h = Math.round(rs.w * g.H / g.W); }
+        invalidate(cur);
+        change();
+    });
+    $('pct-chips').addEventListener('click', e => {
+        const b = e.target.closest('button[data-pct]');
+        if (!b || !cur) return;
+        cur.settings.resize.pct = parseInt(b.dataset.pct, 10);
+        invalidate(cur);
+        change();
+    });
+    $('rs-pct').addEventListener('input', e => {
+        if (!cur) return;
+        cur.settings.resize.pct = clamp(parseInt(e.target.value, 10) || 100, 1, 400);
+        invalidate(cur);
+        change({ live: true, skipSync: true });
+    });
+
+    ['brightness', 'contrast', 'sharpness'].forEach(k => {
+        const el = $('adj-' + k);
+        el.addEventListener('input', () => {
+            if (!cur) return;
+            cur.settings[k] = parseInt(el.value, 10);
+            $('adj-' + k + '-val').textContent = el.value;
+            invalidate(cur);
+            change({ live: true });
+        });
+        el.addEventListener('change', () => change());
+    });
+    $('adj-reset').addEventListener('click', () => {
+        if (!cur) return;
+        Object.assign(cur.settings, { filter: 'none', brightness: 0, contrast: 0, sharpness: 0 });
+        invalidate(cur);
+        change();
+    });
+
+    $('item-reset').addEventListener('click', () => {
+        if (!cur) return;
+        cur.settings = defaultSettings();
+        invalidate(cur);
+        change();
+    });
+
+    /* ---------- Apply to all ---------- */
+    document.querySelectorAll('[data-apply]').forEach(btn => btn.addEventListener('click', () => {
+        if (!cur || items.length < 2) return;
+        const what = btn.dataset.apply;
+        const s = cur.settings;
+        const groups = what === 'everything' ? ['crop', 'transform', 'resize', 'enhance'] : [what];
+        const others = items.filter(it => it !== cur);
+        others.forEach(it => {
+            const d = it.settings;
+            if (groups.includes('transform')) {
+                Object.assign(d, { rot: s.rot, flipH: s.flipH, flipV: s.flipV, tilt: s.tilt, orient: s.orient });
+            }
+            if (groups.includes('crop')) {
+                d.ratio = s.ratio;
+                if (s.ratio === 'auto') d.crop = null;
+                else if (s.ratio === 'free') {
+                    // copy freeform crop proportionally to each page size
+                    const r = effCrop(cur), W = cur.source.width, H = cur.source.height;
+                    const w2 = it.source.width, h2 = it.source.height;
+                    d.crop = { x: Math.round(r.x / W * w2), y: Math.round(r.y / H * h2), w: Math.round(r.w / W * w2), h: Math.round(r.h / H * h2) };
+                } else {
+                    // fit the preset ratio inside each item's own detected document area
+                    d.crop = fitRatio(it.autoRect, lockedRatio(it), it.source.width, it.source.height);
+                }
+            }
+            if (groups.includes('resize')) d.resize = clone(s.resize);
+            if (groups.includes('enhance')) {
+                Object.assign(d, { filter: s.filter, brightness: s.brightness, contrast: s.contrast, sharpness: s.sharpness });
+            }
+            invalidate(it);
+        });
+        refreshAfterChange(others);
+        toast('✓ ' + t('applyAll') + ` (${items.length})`, 1800);
+    }));
+
+    /* ---------- change propagation ---------- */
+    let cardTimer = null;
+
+    function change(opts = {}) {
+        if (!cur) return;
+        if (!opts.skipSync) syncTools();
+        scheduleViewer();
+        if (opts.live) {
+            clearTimeout(cardTimer);
+            cardTimer = setTimeout(() => refreshAfterChange([cur]), 350);
+        } else refreshAfterChange([cur]);
+    }
+
+    let refreshToken = 0;
+    async function refreshAfterChange(list) {
+        const token = ++refreshToken;
+        if (list.includes(cur)) { updateCard(cur); scheduleViewer(); }
+        scheduleEstimate();
+        for (const it of list) {
+            if (it === cur) continue;
+            if (token !== refreshToken && list.length > 1) {
+                // a newer refresh started; it will handle remaining cards only if included — continue anyway
+            }
+            if (!items.includes(it)) continue;
+            updateCard(it);
+            await yieldUI();
+        }
+    }
+
+    function setActive(id, v) {
+        $(id).querySelectorAll('button[data-v]').forEach(b => b.classList.toggle('active', b.dataset.v === v));
+    }
+
+    function syncTools() {
+        if (!cur) return;
+        const s = cur.settings;
+        $('ratio-chips').querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.ratio === s.ratio));
+        $('tilt').value = s.tilt;
+        $('tilt-val').textContent = s.tilt + '°';
+        setActive('orient-toggle', s.orient);
+        setActive('filter-toggle', s.filter);
+        setActive('resize-mode', s.resize.mode);
+        $('resize-px').style.display = s.resize.mode === 'px' ? 'flex' : 'none';
+        $('resize-pct').style.display = s.resize.mode === 'pct' ? 'flex' : 'none';
+        const g = geom(cur);
+        const td = targetDims(cur, g);
+        $('rs-w').value = s.resize.mode === 'px' ? (s.resize.w || td.w) : td.w;
+        $('rs-h').value = s.resize.mode === 'px' ? td.h : td.h;
+        $('rs-lock').checked = s.resize.lock;
+        $('rs-pct').value = s.resize.pct;
+        $('pct-chips').querySelectorAll('.chip').forEach(c => c.classList.toggle('active', parseInt(c.dataset.pct, 10) === s.resize.pct));
+        ['brightness', 'contrast', 'sharpness'].forEach(k => {
+            $('adj-' + k).value = s[k];
+            $('adj-' + k + '-val').textContent = s[k];
+        });
+        $('flip-h').classList.toggle('btn-blue', s.flipH);
+        $('flip-v').classList.toggle('btn-blue', s.flipV);
+        $('flip-h').classList.toggle('btn-ghost', !s.flipH);
+        $('flip-v').classList.toggle('btn-ghost', !s.flipV);
+        updateCropBox();
+        updateViewInfo();
+    }
+
+    /* =========================================================
+       Export: formats, naming, size estimate
+       ========================================================= */
+    const expFormat = $('exp-format');
+    const expPack = $('exp-pack');
+    const expQuality = $('exp-quality');
+    const expPattern = $('exp-pattern');
+    const expArchive = $('exp-archive');
+
+    // restore export preferences
+    try {
+        const saved = JSON.parse(localStorage.getItem('passport-export') || '{}');
+        if (saved.format) expFormat.value = saved.format;
+        if (saved.pack) expPack.value = saved.pack;
+        if (saved.quality) expQuality.value = saved.quality;
+        if (saved.pattern) expPattern.value = saved.pattern;
+        if (saved.archive) expArchive.value = saved.archive;
+    } catch (e) { /* ignore */ }
+
+    function saveExportPrefs() {
+        localStorage.setItem('passport-export', JSON.stringify({
+            format: expFormat.value, pack: expPack.value, quality: expQuality.value,
+            pattern: expPattern.value, archive: expArchive.value
+        }));
+    }
+
+    [expFormat, expPack, expQuality, expPattern, expArchive].forEach(el => el.addEventListener('input', () => {
+        saveExportPrefs();
+        refreshExportUI();
+        if (el === expFormat || el === expPack || el === expQuality) scheduleEstimate();
+    }));
+    [expFormat, expPack].forEach(el => el.addEventListener('change', () => { refreshExportUI(); scheduleEstimate(); }));
+
+    const MIME = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' };
+    const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+
+    function encodeSpec() {
+        const fmt = expFormat.value, q = parseInt(expQuality.value, 10) / 100;
+        if (expPack.value === 'pdf') return { mime: fmt === 'png' ? 'image/png' : 'image/jpeg', q };
+        return { mime: MIME[fmt], q };
+    }
+
+    function toBlob(c, mime, q) {
+        return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('encode failed')), mime, q));
+    }
+
+    function refreshExportUI() {
+        $('exp-quality-val').textContent = expQuality.value + '%';
+        const lossless = expFormat.value === 'png';
+        expQuality.disabled = lossless && expPack.value !== 'pdf';
+        $('quality-hint').textContent = (expPack.value === 'pdf' && expFormat.value === 'webp')
+            ? t('pdfWebpNote')
+            : (lossless ? t('qualityPng') : t('qualityLossy'));
+        $('download-all-label').textContent = expPack.value === 'pdf' ? t('downloadPdf') : t('downloadZip');
+    }
+
+    const sanitize = s => s.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 150);
+
+    function outputName(it, i) {
+        const pad = String(i + 1).padStart(String(items.length).length < 2 ? 2 : String(items.length).length, '0');
+        const pattern = expPattern.value.trim() || '{name}_{n}';
+        const name = pattern
+            .replace(/\{name\}/g, it.baseName)
+            .replace(/\{n\}/g, pad)
+            .replace(/\{page\}/g, it.page ? String(it.page) : '1');
+        return sanitize(name) || `passport_${pad}`;
+    }
+
+    function archiveName() {
+        return sanitize(expArchive.value) || 'passports_extracted';
+    }
+
+    let estTimer = null, estToken = 0;
+    function scheduleEstimate() {
+        clearTimeout(estTimer);
+        if (!items.length) { $('estimate').textContent = ''; return; }
+        $('estimate').textContent = t('estimating');
+        estTimer = setTimeout(runEstimate, 600);
+    }
+
+    async function runEstimate() {
+        const token = ++estToken;
+        const { mime, q } = encodeSpec();
+        const key = `${mime}:${q}`;
+        const sizeOf = async it => {
+            if (it.est && it.est.key === key && it.est.v === it.version) return it.est.size;
+            const c = it === cur ? getOut(it) : render(it);
+            const b = await toBlob(c, mime, q);
+            it.est = { key, v: it.version, size: b.size };
+            return b.size;
+        };
+        try {
+            const curSize = cur ? await sizeOf(cur) : 0;
+            if (token !== estToken) return;
+            let total = 0;
+            for (const it of [...items]) {
+                if (token !== estToken) return;
+                total += await sizeOf(it);
+                await yieldUI();
+            }
+            if (token !== estToken) return;
+            if (expPack.value === 'pdf') total = Math.round(total * 1.02 + 4096);
+            $('estimate').textContent = t('estimate', { cur: fmtBytes(curSize), total: fmtBytes(total) });
+        } catch (e) {
+            if (token === estToken) $('estimate').textContent = '';
+        }
+    }
+
+    function triggerDownload(blob, filename) {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+    }
+
+    async function downloadSingle(it) {
+        const i = items.indexOf(it);
+        const mime = MIME[expFormat.value];
+        const q = parseInt(expQuality.value, 10) / 100;
+        const blob = await toBlob(it === cur ? getOut(it) : render(it), mime, q);
+        if (blob.type !== mime) toast(t('webpFallback'));
+        triggerDownload(blob, `${outputName(it, i)}.${EXT[blob.type] || 'png'}`);
+    }
+
+    $('download-current').addEventListener('click', () => { if (cur && !job) downloadSingle(cur); });
+
+    $('download-all-zip').addEventListener('click', async () => {
+        if (!items.length || job) return;
+        const myJob = startJob();
+        const list = [...items];
+        const n = list.length;
+        const q = parseInt(expQuality.value, 10) / 100;
+        try {
+            if (expPack.value === 'pdf') {
+                if (!window.jspdf) throw new Error('jsPDF');
+                const { jsPDF } = window.jspdf;
+                const imgType = expFormat.value === 'png' ? 'PNG' : 'JPEG';
+                const mime = imgType === 'PNG' ? 'image/png' : 'image/jpeg';
+                let doc = null;
+                for (let i = 0; i < n; i++) {
+                    if (myJob.cancelled) throw CANCEL;
+                    setProgress(t('exporting', { i: i + 1, n }), i / n);
+                    const c = list[i] === cur ? getOut(list[i]) : render(list[i]);
+                    const encoded = await toBlob(c, mime, q);
+                    if (myJob.cancelled) throw CANCEL;
+                    const bytes = new Uint8Array(await encoded.arrayBuffer());
+                    if (myJob.cancelled) throw CANCEL;
+                    // pages are rendered at 2x (≈144 DPI) → px / 2 = points at original physical size
+                    const wPt = c.width / 2, hPt = c.height / 2;
+                    const orientation = wPt > hPt ? 'l' : 'p';
+                    if (!doc) doc = new jsPDF({ orientation, unit: 'pt', format: [wPt, hPt], compress: true });
+                    else doc.addPage([wPt, hPt], orientation);
+                    doc.addImage(bytes, imgType, 0, 0, wPt, hPt, undefined, 'FAST');
+                    await yieldUI();
+                }
+                if (myJob.cancelled) throw CANCEL;
+                setProgress(t('pdfBuilding'), 1);
+                await yieldUI();
+                triggerDownload(doc.output('blob'), archiveName() + '.pdf');
+            } else {
+                const mime = MIME[expFormat.value];
+                const zip = new JSZip();
+                const used = new Set();
+                let fellBack = false;
+                for (let i = 0; i < n; i++) {
+                    if (myJob.cancelled) throw CANCEL;
+                    setProgress(t('exporting', { i: i + 1, n }), (i / n) * 0.8);
+                    const it = list[i];
+                    const blob = await toBlob(it === cur ? getOut(it) : render(it), mime, q);
+                    if (myJob.cancelled) throw CANCEL;
+                    if (blob.type !== mime) fellBack = true;
+                    const ext = EXT[blob.type] || 'png';
+                    let name = outputName(it, i), file = `${name}.${ext}`, k = 2;
+                    while (used.has(file.toLowerCase())) file = `${name}_${k++}.${ext}`;
+                    used.add(file.toLowerCase());
+                    zip.file(file, blob);
+                    await yieldUI();
+                }
+                // JSZip's promise API does not expose a supported abort method.
+                // Keep cancellation responsive between stages and suppress stale progress;
+                // the completed archive is discarded when the user has cancelled.
+                const content = await zip.generateAsync({
+                    type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 3 }
+                }, meta => {
+                    if (!myJob.cancelled) {
+                        setProgress(t('zipping', { p: Math.round(meta.percent) }), 0.8 + meta.percent / 500);
+                    }
+                });
+                if (myJob.cancelled) throw CANCEL;
+                if (fellBack) toast(t('webpFallback'));
+                triggerDownload(content, archiveName() + '.zip');
+            }
+            toast(t('done', { n }));
+        } catch (err) {
+            if (err === CANCEL) toast(t('cancelled'));
+            else { console.error(err); toast(String(err.message || err), 5000); }
+        } finally {
+            if (job === myJob) endJob();
+        }
+    });
+
+    /* =========================================================
+       Reset & text refresh
+       ========================================================= */
+    function resetAll() {
+        const cancelledJob = job;
+        if (cancelledJob) cancelledJob.cancelled = true;
+        // Detach the active job immediately so the user can start a fresh batch.
+        // Old async continuations are guarded by their job identity and cancelled flag.
+        job = null;
+        estToken++;
+        clearTimeout(estTimer);
+        progressContainer.style.display = 'none';
+        progressFill.style.width = '0%';
+        setBusy(false);
+        items = [];
+        cur = null;
+        fileCount = 0;
+        viewKey = '';
+        resultsGrid.innerHTML = '';
+        controls.style.display = 'none';
+        workspace.classList.remove('show');
+        exportPanel.classList.remove('show');
+        dropZone.classList.remove('compact');
+        $('sort-select').value = 'original';
+        $('estimate').textContent = '';
+        viewCanvas.width = viewCanvas.height = 1;
+        fileInput.value = '';
+        setMode('preview');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    $('reset-btn').addEventListener('click', resetAll);
+
+    function refreshSummary() {
+        $('summary').textContent = t('summary', { n: items.length, f: new Set(items.map(i => i.fileName)).size || fileCount });
+    }
+
+    function refreshAllText() {
+        refreshSummary();
+        refreshExportUI();
+        items.forEach(updateCardText);
+        refreshNav();
+        updateViewInfo();
+        if (items.length && !estTimer) scheduleEstimate();
+        else if (items.length) runEstimate();
+    }
+
+    $('lang-toggle').addEventListener('click', () => {
+        lang = lang === 'ar' ? 'en' : 'ar';
+        localStorage.setItem('passport-lang', lang);
+        applyLang(true);
+    });
+
+    applyLang(false);
 </script>
 
 </body>

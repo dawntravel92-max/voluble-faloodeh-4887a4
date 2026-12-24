@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>مُحوّل وقاصّ جوازات السفر متعدد الصفحات | PDF to Passport Image Batch</title>
+    <title>IbraLab | مساحة عمل لمعالجة المستندات والملفات</title>
     <!-- PDF.js CDN -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.min.js"></script>
     <!-- JSZip CDN لضغط وتحميل كافة الصور بملف ZIP واحد -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <!-- jsPDF CDN لدمج النتائج في ملف PDF واحد -->
@@ -329,6 +330,9 @@
         }
 
         .stage canvas { display: block; width: 100%; height: auto; }
+        #original-view { display:none; width:100%; height:auto; object-fit:contain; user-select:none; }
+        .stage.original-mode #original-view { display:block; }
+        .stage.original-mode #view-canvas { display:none; }
         .stage.cropping { cursor: crosshair; touch-action: none; }
 
         .crop-box {
@@ -640,26 +644,567 @@
         @media (max-width: 360px) {
             .grid-container { grid-template-columns: 1fr; }
         }
-    </style>
+
+        /* ===== Midad workspace redesign ===== */
+        :root {
+            --primary: #2563eb; --primary-hover: #495878;
+            --bg-color: #555749; --card-bg: #ffffff;
+            --text-main: #172033; --text-muted: #697586;
+            --border-color: #e1e6ef; --accent: #0f766e; --accent-hover: #115e59;
+            --danger: #dc5252; --danger-hover: #bd3737;
+            --panel: #c2c4bf;
+        }
+        body { background: var(--bg-color); color: var(--text-main); justify-content:flex-start; padding:28px 22px 44px; }
+        .container { max-width:1480px; padding:30px; background:transparent; border:0; border-radius:22px; box-shadow:none; }
+        .topbar { justify-content:space-between; align-items:center; margin-bottom:24px; }
+        .topbar::before { content:'مساحتك  /  ILS'; font-size:.95rem; font-weight:850; letter-spacing:.12em; color:#fff8bd; }
+        header { text-align:right; margin:0 0 26px; padding:4px 0 8px; }
+        [dir="ltr"] header { text-align:left; }
+        header h1 { font-size:clamp(1.65rem,3vw,2.35rem); color:#fcfcf7; letter-spacing:-.035em; margin-bottom:10px; }
+        header p { margin:0; max-width:760px; font-size:1rem; color:#f7f4cb; }
+        .drop-zone { position:relative; border:1.5px dashed #aebbd0; border-radius:18px; padding:36px 20px; background:#fff; box-shadow:0 8px 24px #24344b08; }
+        .drop-zone:hover,.drop-zone.dragover,.drop-zone:focus-visible { border-color:#3978d7; background:#f7faff; }
+        .drop-zone.compact { padding:17px 18px; text-align:right; }
+        .drop-zone.compact::after { content:'＋'; position:absolute; left:20px; top:50%; transform:translateY(-50%); font-size:1.5rem; color:#2864bd; }
+        .drop-zone p[data-i18n="dropText"] { font-size:1.05rem; font-weight:750; color:#25354e; }
+        .dz-icon { color:#3978d7; }
+        .drop-hint { color:#7b8798; }
+        .controls { background:#fff; border:1px solid var(--border-color); border-radius:14px; box-shadow:0 5px 18px #24344b08; }
+        .btn { border-radius:9px; font-weight:700; }
+        .btn-ghost { background:#fff; border:1px solid #dce3ed; color:#344258; }
+        .btn-ghost:hover { background:#f1f5fa; }
+        .btn-blue { background:#2563eb; }
+        .workspace { grid-template-columns:minmax(0,1fr) 330px; gap:18px; margin-top:20px; align-items:stretch; }
+        .viewer-panel,.tools,.export-panel { background:#fff; border:1px solid #e1e6ef; border-radius:16px; box-shadow:0 8px 26px #24344b09; }
+        .viewer-panel { overflow:hidden; }
+        .viewer-toolbar { padding:12px 14px; background:#fbfcfe; border-bottom:1px solid #e7ebf2; }
+        .viewer { background: #697586; }
+        .stage { box-shadow:0 8px 28px #1c2d451c; }
+        .viewer-footer { background:#fbfcfe; }
+        .tools { padding:12px; }
+        details.tool { border-color:#e7ebf2; border-radius:11px; background:#fff; }
+        details.tool > summary { color:#25354e; padding:14px; }
+        .tool-body { padding:0 13px 14px; }
+        .chip { border-color:#dce4ef; color:#344258; }
+        .chip.active { background:#2563eb; border-color:#2563eb; }
+        .export-panel { padding:20px; margin-top:18px; }
+        .export-panel h2 { font-size:1.15rem; color:#20314a; }
+        .export-actions { border-top:1px solid #edf0f5; padding-top:15px; }
+        .estimate { color:#18766d; }
+        .results-section { display:none; margin-top:26px; }
+        .results-section.show { display:block; }
+        .section-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+        .section-heading h2 { color:#ffffff; font-size:1.15rem; margin-bottom:4px; }
+        .section-heading p { color:#f7f4cb; font-size:.86rem; }
+        .results-count { background:#e8eef8; color:#395273; border-radius:30px; padding:6px 11px; font-size:.8rem; font-weight:750; white-space:nowrap; }
+        .grid-container { margin-top:0; grid-template-columns:repeat(auto-fill,minmax(205px,1fr)); gap:12px; }
+        .card { align-items:stretch; background:#fff; border:1px solid #e1e7f0; border-radius:13px; padding:11px; box-shadow:0 4px 14px #24344b08; gap:8px; }
+        .card:hover { border-color:#b6c9e5; }
+        .card.selected { border-color:#3978d7; box-shadow:0 0 0 2px #3978d71a,0 5px 18px #24344b0b; }
+        .card.multi-selected { outline:3px solid #0f766e; outline-offset:2px; background:#effcf8; }
+        .input-pick { display:flex; align-items:center; gap:8px; padding:7px 9px; border:1px solid #cbd5e1; border-radius:9px; background:#f8fafc; color:#1e3a5f; font-size:.82rem; font-weight:800; cursor:pointer; }
+        .input-pick-box { width:18px; height:18px; accent-color:#0f766e; cursor:pointer; }
+        .input-pick-label { user-select:none; }
+        #inputs-section { padding:16px; background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.3); border-radius:16px; }
+        #inputs-section .section-heading { margin-bottom:14px; }
+        #inputs-grid .card { cursor:pointer; }
+        #undo-btn:disabled { opacity:.45; cursor:not-allowed; }
+        .input-selection-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 14px; padding:11px 13px; background:#fff; border:1px solid #dce5ef; border-radius:12px; }
+        .input-selection-toolbar[hidden] { display:none !important; }
+        .selection-count { color:#0f766e; font-size:.86rem; font-weight:800; margin-inline-end:auto; }
+        .selection-mode-active { background:#0f766e !important; }
+        .card-header { color:#344258; align-items:center; }
+        .card-header .name { color:#263750; }
+        .card-kind { color:#748198; font-size:.72rem; line-height:1.4; min-height:18px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .card-format-badge {
+            display:inline-flex; align-items:center; gap:4px;
+            background:#eef4ff; color:#1d4ed8; border:1px solid #cfe0ff;
+            border-radius:999px; padding:2px 8px; font-size:.7rem; font-weight:750;
+            align-self:flex-start; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+        }
+        .preview-img-wrapper { background:#f0f3f8; border:1px solid #e8edf4; border-radius:9px; }
+        .card-actions { gap:5px; }
+        .card-actions .btn { min-width:0; }
+        .progress-bar-container { background:#fff; border-color:#e1e6ef; color:#344258; }
+        .progress-bar { background:#e9eef5; }
+        .progress-fill { background:#2563eb; }
+        select,input[type="text"],input[type="number"] { background:#fff; color:#263750; border-color:#dce3ed; border-radius:9px; }
+        footer { color:#ffffff; padding-top:18px; border-top:1px solid #e4e9f0; }
+        .toast { background:#172033; border-color:#344258; }
+        @media(max-width:960px) { .workspace { grid-template-columns:1fr; } .tools { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; } .tools > .row { grid-column:1/-1; } }
+        @media(max-width:600px) {
+            body { padding:8px 0 24px; }
+            .container { padding:15px; border-radius:0; }
+            .topbar { margin-bottom:17px; }
+            header { margin-bottom:18px; }
+            header h1 { font-size:1.55rem; }
+            .drop-zone { padding:27px 13px; }
+            .drop-zone.compact { padding:15px 42px 15px 12px; }
+            .workspace { gap:12px; }
+            .tools { display:flex; }
+            .viewer { height:48vh; }
+            .grid-container { grid-template-columns:repeat(2,minmax(0,1fr)); }
+            .section-heading h2 { font-size:1.02rem; }
+            .card-actions .btn { min-width:calc(50% - 3px); }
+        }
+        .card-actions button[data-act="download"], #download-all-zip { background: #10b981; }
+        .card-actions button[data-act="download"]:hover, #download-all-zip:hover { background:#059669; }
+    
+        /* Source browser: integrated into the large preview workspace */
+        .source-browser { display:none; margin:0; padding:18px; background:#fff; border:0; border-top:1px solid #e7ebf2; border-radius:0 0 16px 16px; }
+        .source-browser.show { display:block; }
+        .source-browser .section-heading { margin-bottom:12px; }
+        .source-browser .section-heading h2 { color:#20314a; }
+        .source-browser .section-heading p { color:#748198; }
+        .source-browser-controls { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:12px; }
+        .source-search-wrap { flex:1 1 220px; }
+        #input-search { width:100%; min-height:38px; padding:8px 12px; border:1px solid #dce3ed; border-radius:9px; }
+        .source-sort-label { display:flex; align-items:center; gap:7px; color:#66758a; font-size:.82rem; }
+        #input-sort { min-height:38px; padding:6px 10px; }
+        .source-view-switch { display:flex; gap:4px; padding:3px; background:#f1f4f8; border-radius:9px; }
+        .source-view-switch button { width:36px; height:32px; border:0; border-radius:7px; background:transparent; color:#53647a; cursor:pointer; font-size:1.05rem; }
+        .source-view-switch button.active { background:#fff; color:#176d68; box-shadow:0 1px 4px #17203320; }
+        #inputs-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(175px,1fr)); gap:10px; max-height:440px; overflow:auto; padding:3px; }
+        #inputs-grid .card { min-width:0; padding:9px; }
+        #inputs-grid .card-header { display:block; }
+        #inputs-grid .card-header .name { display:block; overflow-wrap:anywhere; white-space:normal; font-size:.83rem; line-height:1.45; }
+        #inputs-grid .card-header .dims { display:block; margin-top:3px; font-size:.72rem; }
+        #inputs-grid .input-pick { justify-content:flex-start; padding:5px 7px; }
+        #inputs-grid .preview-img-wrapper { height:116px; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+        #inputs-grid .preview-img-wrapper canvas { max-width:100%; max-height:100%; object-fit:contain; }
+        #inputs-grid.view-list { grid-template-columns:1fr; max-height:440px; }
+        #inputs-grid.view-list .card { display:grid; grid-template-columns:minmax(150px,1fr) 90px minmax(100px,1.4fr); align-items:center; gap:10px; }
+        #inputs-grid.view-list .input-pick { grid-column:1/-1; }
+        #inputs-grid.view-list .preview-img-wrapper { grid-column:2; grid-row:2/4; height:72px; }
+        #inputs-grid.view-list .card-kind { grid-column:3; grid-row:2; }
+        #inputs-grid.view-list .card-header { grid-column:1; grid-row:2; }
+        #inputs-grid.view-compact { grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); max-height:360px; }
+        #inputs-grid.view-compact .card { display:grid; grid-template-columns:1fr auto; align-items:center; }
+        #inputs-grid.view-compact .input-pick { grid-column:1/-1; }
+        #inputs-grid.view-compact .preview-img-wrapper { display:none; }
+        #inputs-grid.view-compact .card-kind { display:none; }
+        #inputs-grid .card.multi-selected { outline:2px solid #0f766e; outline-offset:-2px; }
+        .source-empty-state { display:none; padding:35px 12px; text-align:center; color:#8793a5; background:#f8fafc; border:1px dashed #d8e0eb; border-radius:12px; }
+        .source-empty-state.visible { display:block; }
+        @media(max-width:600px) { .source-browser { padding:12px; } #inputs-grid { grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); } #inputs-grid.view-list .card { grid-template-columns:1fr 70px; } }
+
+
+        /* Unified workflow hierarchy: source queue -> editor -> export. */
+        #results-section { display:none !important; }
+        .source-browser { margin:0 0 18px; border:1px solid #dce4ef; border-radius:16px; box-shadow:0 8px 26px #1720330b; }
+        .source-browser .section-heading h2 { color:#1f3048; }
+        .source-browser .section-heading p { color:#718096; }
+        .source-browser .section-heading h2::before { content:'01 / '; color:#0f766e; font-size:.78em; letter-spacing:.04em; }
+        #workspace { margin-top:0; }
+        #workspace .viewer-panel { min-width:0; }
+        #workspace .tools { min-width:290px; }
+        .viewer-panel .viewer-toolbar::before { content:'02 / EDIT'; color:#0f766e; font-size:.72rem; font-weight:850; letter-spacing:.08em; margin-inline-end:8px; }
+        .source-card-actions { display:flex; gap:5px; flex-wrap:nowrap; }
+        .source-card-actions .btn { flex:1; min-width:0; padding-inline:5px; }
+        .input-pick { justify-content:flex-start; }
+        #inputs-grid .card.selected { border-color:#2563eb; box-shadow:0 0 0 2px #2563eb20; }
+        #inputs-grid .card.multi-selected { outline:2px solid #0f766e; outline-offset:-2px; }
+        .export-panel { border:1px solid #dce4ef; border-radius:16px; }
+        .export-panel h2::before { content:'03 / '; color:#0f766e; font-size:.78em; letter-spacing:.04em; }
+        .source-browser-controls { position:sticky; top:0; z-index:3; background:#fff; padding:4px 0; }
+        #inputs-grid { max-height:520px; }
+        #inputs-grid .card-header .name { direction:ltr; text-align:start; unicode-bidi:plaintext; }
+        @media(max-width:960px) { #workspace .tools { min-width:0; } .viewer-panel .viewer-toolbar::before { display:none; } }
+
+    
+/* IBRALAB V5 workspace refinements */
+#inputs-section.source-browser { order: 3; margin-top:14px; border-radius:14px; background:var(--card-bg); border:1px solid var(--border-color); padding:12px 14px; }
+.container { max-width: min(1800px, 98vw); padding: clamp(12px,1.6vw,24px); }
+.workspace { margin-top:12px; grid-template-columns:minmax(0,1fr) minmax(280px,320px); align-items:stretch; }
+.viewer-panel { min-height: min(68vh,760px); display:flex; flex-direction:column; }
+.viewer { flex:1; min-height:380px; }
+.source-browser-controls { gap:8px; }
+#inputs-grid { display:flex; flex-wrap:nowrap; align-items:stretch; gap:10px; max-height:none; height:132px; overflow-x:auto; overflow-y:hidden; padding:5px 3px 10px; scroll-snap-type:x proximity; scrollbar-width:thin; }
+#inputs-grid .card { flex:0 0 190px; width:190px; height:118px; min-height:118px; padding:7px 9px; display:grid; grid-template-columns:54px minmax(0,1fr); grid-template-rows:auto auto; gap:4px 9px; align-items:center; scroll-snap-align:start; position:relative; }
+#inputs-grid .card-header { grid-column:2; grid-row:1; display:block; min-width:0; }
+#inputs-grid .card-header .name { display:block; font-size:.78rem; direction:ltr; text-align:left; }
+#inputs-grid .card-header .dims { display:none; }
+#inputs-grid .card-kind { grid-column:2; grid-row:2; font-size:.68rem; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+#inputs-grid .output-name { grid-column:2; grid-row:3; min-width:0; color:#0f9b79; font-size:.66rem; direction:ltr; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#inputs-grid .card { grid-template-rows:auto auto auto; }
+#inputs-grid .preview-img-wrapper { grid-column:1; grid-row:1 / span 2; width:54px; height:64px; background:#0b1220; }
+#inputs-grid .preview-img-wrapper canvas { max-width:100%; max-height:100%; object-fit:contain; }
+#inputs-grid .input-pick { position:absolute; top:5px; inset-inline-start:5px; z-index:2; }
+#inputs-grid .input-pick-label { display:none; }
+#inputs-grid .card-actions { grid-column:1 / -1; display:none; }
+#inputs-grid .card.multi-selected { outline:2px solid var(--accent); background:rgba(59,130,246,.13); }
+#inputs-grid.view-list { height:160px; }
+#inputs-grid.view-list .card { flex-basis:260px; width:260px; height:140px; }
+#inputs-grid.view-compact { height:86px; }
+#inputs-grid.view-compact .card { flex-basis:150px; width:150px; height:68px; grid-template-columns:40px minmax(0,1fr); }
+#inputs-grid.view-compact .preview-img-wrapper { width:40px; height:48px; }
+#inputs-grid.view-compact .card-kind { display:none; }
+#inputs-grid.view-compact .card { grid-template-rows:1fr; }
+#inputs-grid.view-compact .card-header { grid-row:1 / span 2; }
+#inputs-grid .card.selected { border-color:var(--primary); box-shadow:0 0 0 2px var(--primary); }
+#inputs-grid .source-card-actions { display:none !important; }
+#inputs-section .section-heading { margin-bottom:8px; }
+#inputs-section .section-heading p { display:none; }
+#inputs-section .input-selection-toolbar { margin-bottom:6px; }
+.export-panel { margin-top:12px; }
+.export-scope-row { display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin:12px 0; }
+.export-scope-row .field { min-width:170px; flex:1; }
+.export-scope-row input { min-height:40px; }
+@media(max-width:960px) {
+ .workspace { grid-template-columns:1fr; }
+ .viewer-panel { min-height:55vh; }
+ .viewer { min-height:340px; }
+ #inputs-grid { height:116px; }
+}
+
+
+
+/* IBRALAB V6 — balanced preview and readable visual filmstrip */
+@media (min-width: 961px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 320px) !important;
+    gap: 16px !important;
+    align-items: stretch !important;
+  }
+  .viewer-panel {
+    min-height: clamp(470px, 55vh, 590px) !important;
+    height: clamp(470px, 55vh, 590px) !important;
+  }
+  .viewer {
+    min-height: 0 !important;
+    height: auto !important;
+    flex: 1 1 auto !important;
+    padding: 12px !important;
+  }
+  .stage { max-width: 100%; }
+  #view-canvas { max-width: 100%; }
+}
+
+/* Input items: visual contact sheet, not tiny side thumbnails. */
+#inputs-section.source-browser {
+  margin-top: 12px !important;
+  padding: 12px 14px 10px !important;
+}
+#inputs-grid {
+  display: flex !important;
+  flex-flow: row nowrap !important;
+  align-items: stretch !important;
+  gap: 12px !important;
+  height: 204px !important;
+  max-height: 204px !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  padding: 5px 4px 11px !important;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+#inputs-grid > .card {
+  box-sizing: border-box !important;
+  flex: 0 0 164px !important;
+  width: 164px !important;
+  min-width: 164px !important;
+  height: 184px !important;
+  min-height: 184px !important;
+  padding: 8px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 6px !important;
+  position: relative !important;
+  scroll-snap-align: start;
+  overflow: hidden;
+  background: #fff !important;
+  border: 1px solid #dce3ed !important;
+  border-radius: 11px !important;
+}
+#inputs-grid > .card .input-pick {
+  position: absolute !important;
+  top: 7px !important;
+  inset-inline-start: 7px !important;
+  z-index: 3 !important;
+  padding: 3px !important;
+  width: 25px !important;
+  height: 25px !important;
+  min-height: 25px !important;
+  justify-content: center !important;
+  background: rgba(255,255,255,.94) !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 7px !important;
+  box-shadow: 0 1px 4px #0f172a20;
+}
+#inputs-grid > .card .input-pick-label { display: none !important; }
+#inputs-grid > .card .preview-img-wrapper {
+  order: 1 !important;
+  display: flex !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  height: 124px !important;
+  min-height: 112px !important;
+  max-height: 124px !important;
+  margin: 0 !important;
+  padding: 4px !important;
+  box-sizing: border-box !important;
+  background: #eef2f7 !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 7px !important;
+}
+#inputs-grid > .card .preview-img-wrapper canvas {
+  display: block !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: contain !important;
+}
+#inputs-grid > .card .card-header {
+  order: 2 !important;
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  line-height: 1.25 !important;
+  text-align: center !important;
+}
+#inputs-grid > .card .card-header .name {
+  display: block !important;
+  width: 100% !important;
+  color: #263750 !important;
+  font-size: .72rem !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  text-align: center !important;
+  direction: ltr !important;
+  unicode-bidi: plaintext !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+#inputs-grid > .card .card-header .dims,
+#inputs-grid > .card .card-kind,
+#inputs-grid > .card .card-actions,
+#inputs-grid > .card .output-name { display: none !important; }
+#inputs-grid > .card.selected { border: 2px solid #2563eb !important; }
+#inputs-grid > .card.multi-selected {
+  outline: 2px solid #0f766e !important;
+  outline-offset: -2px !important;
+  background: #effcf8 !important;
+}
+#inputs-grid.view-list,
+#inputs-grid.view-compact {
+  height: 204px !important;
+  max-height: 204px !important;
+}
+#inputs-grid.view-list > .card,
+#inputs-grid.view-compact > .card {
+  flex: 0 0 164px !important;
+  width: 164px !important;
+  height: 184px !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+#inputs-grid.view-compact > .card .preview-img-wrapper { display: flex !important; }
+@media (max-width: 960px) {
+  .viewer-panel { height: auto !important; min-height: 52vh !important; }
+  .viewer { min-height: 360px !important; }
+  #inputs-grid { height: 190px !important; max-height: 190px !important; }
+  #inputs-grid > .card { flex-basis: 150px !important; width:150px !important; min-width:150px !important; height:172px !important; min-height:172px !important; }
+  #inputs-grid > .card .preview-img-wrapper { height:112px !important; min-height:100px !important; }
+}
+
+
+        /* Source browser lives below the preview, aligned with the viewer column. */
+        #workspace .viewer-panel {
+            height: auto !important;
+            min-height: 0 !important;
+            overflow: hidden;
+        }
+        #workspace .viewer-panel > .viewer {
+            flex: 0 0 clamp(360px, 48vh, 560px) !important;
+            height: clamp(360px, 48vh, 560px) !important;
+            min-height: 360px !important;
+        }
+        #workspace .viewer-panel > #inputs-section.source-browser {
+            display: none;
+            width: 100%;
+            margin: 0 !important;
+            border: 0;
+            border-top: 1px solid #e1e6ef;
+            border-radius: 0;
+            box-shadow: none;
+            padding: 12px 14px 10px !important;
+            background: #fff;
+        }
+        #workspace .viewer-panel > #inputs-section.source-browser.show { display: block; }
+        #workspace .viewer-panel > #inputs-section .source-browser-controls {
+            position: static;
+        }
+        @media (max-width: 960px) {
+            #workspace .viewer-panel > .viewer {
+                height: 48vh !important;
+                min-height: 340px !important;
+                flex-basis: 48vh !important;
+            }
+        }
+        @media (max-width: 600px) {
+            #workspace .viewer-panel > .viewer {
+                height: 46vh !important;
+                min-height: 300px !important;
+                flex-basis: 46vh !important;
+            }
+            #workspace .viewer-panel > #inputs-section.source-browser {
+                padding: 10px !important;
+            }
+        }
+
+        /* IbraLab comprehensive workspace layer */
+        .workspace-actions { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+        .workspace-actions .btn { min-width:36px; padding-inline:9px; }
+        .workspace-tools-collapsed .tools { display:none !important; }
+        .workspace-tools-collapsed { grid-template-columns:minmax(0,1fr) !important; }
+        .workspace-tools-collapsed .viewer-panel { max-width:none; }
+        body.theme-dark { --bg-color:#101827; --card-bg:#172235; --text-main:#f8fafc; --text-muted:#a9b7ca; --border-color:#334155; --panel:#1f2b3c; }
+        body.theme-dark .viewer-panel, body.theme-dark .tools, body.theme-dark .source-browser, body.theme-dark .export-panel,
+        body.theme-dark .controls, body.theme-dark .drop-zone, body.theme-dark .viewer-toolbar, body.theme-dark .viewer-footer { background:#172235 !important; color:#f8fafc; }
+        body.theme-dark select, body.theme-dark input[type="text"], body.theme-dark input[type="number"], body.theme-dark input[type="search"] { background:#101827; color:#f8fafc; border-color:#475569; }
+        #folder-input { display:none; }
+        #drop-zone::after { content:'يمكنك أيضاً سحب مجلد كامل أو ملفات PDF متعددة الصفحات'; display:block; margin-top:8px; color:#7b8798; font-size:.78rem; }
+        #inputs-grid > .card[draggable="true"] { cursor:grab; }
+        #inputs-grid > .card.dragging { opacity:.45; outline:2px dashed #0f766e; }
+        #inputs-grid > .card.drop-target { border-color:#0f766e !important; box-shadow:0 0 0 3px #0f766e30; }
+        .source-empty-state.visible { display:block; }
+        .quick-action-active { background:#2563eb !important; color:#fff !important; }
+        @media(max-width:600px) {
+            .workspace-actions { width:100%; justify-content:flex-end; }
+            .workspace-actions .btn { min-height:40px; }
+            .viewer-toolbar { gap:6px; }
+            #quick-rotate, #quick-delete { flex:1; }
+        }
+
+
+
+/* === Scoped XnConvert (#xc-panel) fixes only === */
+#xc-panel .xc-name,
+#xc-panel .xc-meta {
+  direction: ltr;
+  unicode-bidi: plaintext;
+}
+#xc-panel .xc-meta {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#xc-panel .xc-card-actions {
+  display: flex;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+#xc-panel .xc-card-actions button {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#xc-panel .xc-resize-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+#xc-panel .xc-controls .btn {
+  min-height: 38px;
+}
+#xc-panel .xc-name-mode { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+#xc-panel .xc-name-mode select { flex:1 1 150px; }
+#xc-panel .xc-name-pattern { transition:opacity .2s; }
+#xc-panel .xc-name-pattern:disabled { opacity:.55; }
+#xc-panel .xc-queue-tools { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+#xc-panel .xc-queue-tools .btn { padding:6px 9px; min-height:32px; font-size:.76rem; }
+#xc-panel .xc-thumb-pair { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+#xc-panel .xc-preview-box { min-width:0; }
+#xc-panel .xc-preview-label { display:block; margin:0 0 3px; color:#718096; font-size:.68rem; text-align:center; }
+#xc-panel .xc-preview-box .xc-thumb { height:105px; }
+#xc-panel .xc-preview-dims { display:block; margin-top:3px; color:#0f766e; font-size:.68rem; text-align:center; direction:ltr; }
+#xc-panel .xc-output-preview { border:1px solid #b7e3d5; background:#f1fdf9; }
+@media(max-width:600px){#xc-panel .xc-thumb-pair{gap:4px}#xc-panel .xc-preview-box .xc-thumb{height:85px}}
+/* =========================================================
+   Unified local HTML: isolated XnConvert interface
+   ========================================================= */
+.xc-global-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 16px;padding:6px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22);border-radius:12px}
+.xc-global-tab{border:0;border-radius:8px;padding:10px 16px;background:transparent;color:#fff;font-weight:800;cursor:pointer}
+.xc-global-tab[aria-selected="true"]{background:#fff;color:#20314a;box-shadow:0 3px 12px #17203330}
+.xc-panel{display:none;background:#fff;border:1px solid #dce4ef;border-radius:16px;padding:20px;box-shadow:0 8px 26px #1720330b;color:#20314a}
+.xc-panel.xc-active{display:block}
+.xc-panel h2{margin:0 0 5px;font-size:1.35rem}.xc-panel>p{margin:0 0 17px;color:#718096;font-size:.9rem;line-height:1.6}
+.xc-layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:16px;align-items:start}
+.xc-drop{border:2px dashed #aebbd0;border-radius:14px;padding:30px 18px;text-align:center;background:#f8fafc;cursor:pointer}.xc-drop:hover,.xc-drop.xc-drag{border-color:#2563eb;background:#f1f7ff}.xc-drop input{display:none}.xc-drop strong{display:block;font-size:1.05rem;margin-bottom:5px}.xc-drop span{color:#718096;font-size:.82rem}
+.xc-controls{display:flex;flex-direction:column;gap:11px;background:#f8fafc;border:1px solid #e1e7f0;border-radius:13px;padding:13px}.xc-field{display:flex;flex-direction:column;gap:5px;font-size:.82rem;color:#526176}.xc-field select,.xc-field input[type=text],.xc-field input[type=number]{min-height:38px;width:100%;background:#fff;color:#263750;border:1px solid #dce3ed;border-radius:8px;padding:7px 9px}.xc-profile-row{display:flex;gap:5px}.xc-profile{flex:1;border:1px solid #cbd8e8;border-radius:8px;background:#fff;padding:8px 5px;font-size:.76rem;font-weight:800;cursor:pointer}.xc-profile.xc-selected{background:#e8faf5;border-color:#0f766e;color:#0f766e}.xc-actions{display:flex;gap:7px;flex-wrap:wrap}.xc-actions button{flex:1;min-width:120px}.xc-check{display:flex;gap:7px;align-items:center;font-size:.8rem;color:#526176}.xc-check input{accent-color:#0f766e}.xc-status{min-height:22px;color:#0f766e;font-size:.8rem;font-weight:800}
+.xc-queue{margin-top:16px;border-top:1px solid #e8edf4;padding-top:14px}.xc-queue-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}.xc-queue-head h3{margin:0;font-size:1rem}.xc-count{color:#0f766e;font-size:.8rem;font-weight:800}.xc-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:9px;max-height:430px;overflow:auto}.xc-card{border:1px solid #e1e7f0;border-radius:11px;padding:9px;background:#fff;display:flex;flex-direction:column;gap:7px}.xc-card.xc-current{border-color:#2563eb;box-shadow:0 0 0 2px #2563eb20}.xc-card-head{display:flex;align-items:center;gap:7px}.xc-card-head input{accent-color:#0f766e}.xc-name{font-weight:800;font-size:.78rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:left}.xc-thumb{height:130px;background:#f0f3f8;border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden}.xc-thumb canvas{max-width:100%;max-height:100%}.xc-meta{color:#718096;font-size:.73rem}.xc-card-actions{display:flex;gap:5px}.xc-card-actions button{flex:1;padding:6px;border:1px solid #dce3ed;background:#fff;border-radius:7px;cursor:pointer;font-size:.75rem}.xc-empty{text-align:center;padding:42px 15px;border:1px dashed #cbd8e8;border-radius:11px;color:#718096;line-height:1.7}
+
+.xc-card.xc-selected{outline:2px solid #0f766e;outline-offset:1px;background:#f1fdf9}.xc-immutable-note{padding:9px 10px;border:1px solid #b7e3d5;background:#ecfdf5;color:#0f766e;border-radius:8px;font-size:.76rem;line-height:1.55;font-weight:700}.xc-card-select{accent-color:#0f766e;width:17px;height:17px;flex:none}
+body.theme-dark .xc-immutable-note{background:#12352f;color:#a7f3d0;border-color:#176d68}
+body.theme-dark .xc-panel,body.theme-dark .xc-panel h2{background:#172235;color:#f8fafc}body.theme-dark .xc-controls,body.theme-dark .xc-drop,body.theme-dark .xc-card,body.theme-dark .xc-field select,body.theme-dark .xc-field input,body.theme-dark .xc-profile,body.theme-dark .xc-card-actions button{background:#101827;color:#f8fafc;border-color:#475569}body.theme-dark .xc-panel>p,body.theme-dark .xc-field,body.theme-dark .xc-check,body.theme-dark .xc-meta{color:#a9b7ca}
+@media(max-width:900px){.xc-layout{grid-template-columns:1fr}}@media(max-width:600px){.xc-panel{padding:13px}.xc-list{grid-template-columns:repeat(2,minmax(0,1fr))}.xc-thumb{height:105px}}
+
+.btn { min-width:0; white-space:normal; text-align:center; line-height:1.25; }
+.crop-choice-row .btn { min-width:0; }
+.resize-pixel-note { color:#0f766e; font-weight:800; font-size:.86rem; }
+.viewer-toolbar #undo-btn { order: 20; }
+.viewer-toolbar #redo-btn { order: 21; }
+#undo-btn:disabled, #redo-btn:disabled { opacity: .45; cursor: not-allowed; }
+</style>
 </head>
 <body>
 
 <div class="container">
     <div class="topbar">
-        <button class="btn btn-ghost btn-sm" id="lang-toggle" type="button" lang="en">English</button>
+        <div class="workspace-actions" role="toolbar" aria-label="Workspace actions">
+            <button class="btn btn-ghost btn-sm" id="theme-toggle" type="button" title="تبديل المظهر">◐</button>
+            <button class="btn btn-ghost btn-sm" id="toggle-tools" type="button" title="طي لوحة الأدوات">◧</button>
+            <button class="btn btn-ghost btn-sm" id="fullscreen-btn" type="button" title="ملء الشاشة">⛶</button>
+            <button class="btn btn-ghost btn-sm" id="lang-toggle" type="button" lang="en">English</button>
+        </div>
     </div>
 
+    <div class="xc-global-tabs" id="xc-global-tabs" role="tablist" aria-label="اختيار المشروع">
+        <button class="xc-global-tab" id="xc-global-ibralab" type="button" role="tab" aria-selected="true">IbraLab — مساحة التحرير الحالية</button>
+        <button class="xc-global-tab" id="xc-global-xnconvert" type="button" role="tab" aria-selected="false">XnConvert — التحويل الدفعي المحلي</button>
+    </div>
+
+
+    <section class="xc-panel" id="xc-panel" role="tabpanel" aria-labelledby="xc-global-xnconvert">
+        <h2>XnConvert — التحويل الدفعي المحلي</h2>
+        <p>واجهة مستقلة لمعالجة مجموعة من الصور محليًا داخل المتصفح. المدخل الأصلي يُعرض ويُحفظ كما هو دون ضغط أو تصغير؛ لا تُنشأ نسخة جديدة إلا عند تنفيذ التحويل صراحةً. تدعم صيغ Canvas المتاحة: PNG وJPEG وWebP.</p>
+        <div class="xc-layout">
+            <div>
+                <div class="xc-drop" id="xc-drop"><strong>أضف الصور إلى XnConvert</strong><span>اسحب الملفات هنا أو اضغط للاختيار — المعالجة لا تغادر جهازك</span><input id="xc-file-input" type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/tiff"></div>
+                <div class="xc-queue"><div class="xc-queue-head"><h3>قائمة XnConvert</h3><div class="xc-queue-tools"><button class="btn btn-ghost btn-sm" id="xc-select-all" type="button">تحديد الكل</button><button class="btn btn-ghost btn-sm" id="xc-clear-selection" type="button">إلغاء التحديد</button><span class="xc-count" id="xc-count">0 ملف</span></div></div><div class="xc-list" id="xc-list"><div class="xc-empty">لم تتم إضافة ملفات بعد.</div></div></div>
+            </div>
+            <aside class="xc-controls">
+    <label class="xc-field">الصيغة<select id="xc-format"><option value="image/jpeg">JPEG</option><option value="image/webp">WebP</option><option value="image/png">PNG</option></select></label>
+    <label class="xc-field">الجودة <output id="xc-quality-value">82%</output><input id="xc-quality" type="range" min="10" max="100" value="82"></label>
+    <div class="xc-field"><label for="xc-name-mode">التسمية / Naming</label><div class="xc-name-mode"><select id="xc-name-mode"><option value="keep">الإبقاء على الاسم نفسه / Keep original</option><option value="change">تغيير الاسم / Change name</option></select><input class="xc-name-pattern" id="xc-rename" type="text" value="{name}_{n}" spellcheck="false" dir="ltr" placeholder="{name}_{n}"></div><span class="hint">القالب حر. الرموز الاختيارية: {name} الاسم الأصلي، {n} التسلسل، {ext} الامتداد</span></div>
+    <div class="xc-field"><label>تغيير الحجم</label><div class="xc-resize-row"><input id="xc-width" type="number" min="0" placeholder="العرض"><input id="xc-height" type="number" min="0" placeholder="الارتفاع"></div></div>
+    <label class="xc-check"><input id="xc-no-upscale" type="checkbox" checked> عدم تكبير الصور الأصغر</label>
+    <div class="xc-actions"><button class="btn btn-ghost" id="xc-apply-resize-selected" type="button">تطبيق الحجم على المحدد</button><button class="btn btn-ghost" id="xc-apply-resize-all" type="button">تطبيق الحجم على الكل</button></div>
+    <div class="xc-immutable-note" id="xc-immutable-note">شرط ثابت: المدخل الأصلي محفوظ كما هو — الصيغة والحجم والجودة لا تتغير إلا عند إنشاء نسخة إخراج صريحة.</div>
+    <div class="xc-actions"><button class="btn btn-ghost" id="xc-clear" type="button">مسح القائمة</button><button class="btn btn-ghost" id="xc-download-selected" type="button">تحميل المحدد</button><button class="btn btn-blue" id="xc-download-all" type="button">تحميل الكل إلى Downloads</button><button class="btn btn-ghost" id="xc-download-folder" type="button">اختيار مجلد آخر</button></div>
+    <div class="xc-status" id="xc-status" role="status" aria-live="polite"></div>
+</aside>
+        </div>
+    </section>
+
     <header>
-        <h1 data-i18n="title">مُحوّل وقاصّ جوازات السفر (معالجة دفعة متعددة الملفات)</h1>
+        <h1 data-i18n="title">IbraLab — مساحة عمل لمعالجة الملفات</h1>
         <p data-i18n="subtitle"></p>
-        <span class="badge" data-i18n="badge"></span>
     </header>
 
     <div class="drop-zone" id="drop-zone" role="button" tabindex="0">
         <div class="dz-icon" style="font-size: 40px; margin-bottom: 10px;">📚</div>
         <p data-i18n="dropText"></p>
         <p class="drop-hint" data-i18n="dropHint"></p>
-        <input type="file" id="file-input" multiple accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,image/gif,image/bmp,.zip,application/zip,application/x-zip-compressed">
+        <button class="btn btn-ghost btn-sm" id="folder-btn" type="button">📁 اختيار مجلد كامل</button>
+        <input type="file" id="file-input" multiple accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,image/gif,image/bmp,image/tiff,.tif,.tiff,.zip,.rar,application/zip,application/x-zip-compressed,application/x-rar-compressed">
+        <input type="file" id="folder-input" webkitdirectory directory multiple hidden>
     </div>
 
     <div class="progress-bar-container" id="progress-container" aria-live="polite">
@@ -693,6 +1238,7 @@
         </div>
     </div>
 
+    <!-- Primary source queue: one canonical place to inspect and manage imported files. -->
     <section class="workspace" id="workspace">
         <div class="viewer-panel">
             <div class="viewer-toolbar">
@@ -711,11 +1257,15 @@
                     <span class="zoom-val" id="zoom-val">100%</span>
                     <button class="btn btn-ghost btn-icon" id="zoom-in" type="button" data-i18n-title="zoomIn">+</button>
                     <button class="btn btn-ghost btn-sm" id="zoom-fit" type="button" data-i18n="zoomFit"></button>
-                </div>
+                    <button class="btn btn-ghost btn-sm" id="quick-rotate" type="button" title="تدوير">⟳</button>
+                    <button class="btn btn-ghost btn-sm" id="quick-delete" type="button" title="حذف">✕</button>
+<button class="btn btn-ghost btn-sm" id="undo-btn" type="button" disabled title="تراجع 10 خطوات (Ctrl+Z)" aria-label="تراجع">↶</button> 
+<button class="btn btn-ghost btn-sm" id="redo-btn" type="button" disabled title="إعادة 10 خطوات (Ctrl+Y / Ctrl+Shift+Z)" aria-label="إعادة">↷</button>
+               </div>
             </div>
             <div class="viewer" id="viewer">
                 <div class="stage" id="stage">
-                    <canvas id="view-canvas"></canvas>
+                    <canvas id="view-canvas"></canvas><img id="original-view" alt="المصدر الأصلي" decoding="async" draggable="false">
                     <div class="crop-box" id="crop-box">
                         <span class="handle" data-handle="nw"></span>
                         <span class="handle" data-handle="ne"></span>
@@ -732,6 +1282,34 @@
                 <span id="view-info"></span>
                 <span id="view-hint"></span>
             </div>
+
+            <section class="results-section source-browser" id="inputs-section">
+                <div class="section-heading">
+                    <div><h2 data-i18n="inputsTitle">قائمة العمل</h2><p data-i18n="inputsSubtitle">مصادرك المستوردة — اختر ملفاً لمعاينته وتحريره، أو حدد عدة ملفات لتطبيق إعدادات موحدة</p></div>
+                    <span class="results-count" id="inputs-count"></span>
+                </div>
+                <div class="source-browser-controls">
+                    <div class="source-search-wrap"><input id="input-search" type="search" placeholder="ابحث باسم الملف..." aria-label="Search inputs"></div>
+                    <label class="source-sort-label"><span data-i18n="sourceSort">الترتيب</span><select id="input-sort"><option value="original" data-i18n="sourceSortOriginal">ترتيب الإدخال</option><option value="name" data-i18n="sourceSortName">الاسم</option><option value="largest" data-i18n="sourceSortLargest">الأكبر أولاً</option></select></label>
+                    <div class="source-view-switch" role="group" aria-label="Input display mode">
+                        <button type="button" class="active" data-input-view="grid" title="Grid">▦</button>
+                        <button type="button" data-input-view="list" title="List">☷</button>
+                        <button type="button" data-input-view="compact" title="Compact">▤</button>
+                    </div>
+                </div>
+                <div class="input-selection-toolbar" id="input-selection-toolbar" hidden>
+                    <button class="btn btn-ghost btn-sm" id="toggle-selection-mode" type="button" data-i18n="selectItems"></button>
+
+                    <span class="selection-count" id="selection-count" aria-live="polite"></span>
+                    <button class="btn btn-ghost btn-sm" id="select-all-inputs" type="button" data-i18n="selectAll"></button>
+                    <button class="btn btn-ghost btn-sm" id="clear-input-selection" type="button" data-i18n="clearSelection"></button>
+                    <button class="btn btn-blue btn-sm" id="duplicate-inputs" type="button" data-i18n="duplicateSelected" title="بدون تحديد جماعي: يكرر الصورة الحالية" disabled></button>
+                    <button class="btn btn-danger btn-sm" id="delete-selected-inputs" type="button" data-i18n="deleteSelected" disabled></button>
+                    <button class="btn btn-ghost btn-sm" id="rename-inputs" type="button" data-i18n="renameInputs" disabled></button>
+                </div>
+                <div class="grid-container" id="inputs-grid"></div>
+            </section>
+
         </div>
 
         <aside class="tools">
@@ -739,9 +1317,9 @@
             <details class="tool" open>
                 <summary data-i18n="secCrop"></summary>
                 <div class="tool-body">
-                    <div class="chips" id="ratio-chips"></div>
-                    <div class="row">
+                    <div class="row crop-choice-row">
                         <button class="btn btn-ghost btn-sm grow" id="crop-auto" type="button" data-i18n="ratioAuto"></button>
+                        <button class="btn btn-ghost btn-sm grow" id="crop-free" type="button" data-i18n="ratioFree"></button>
                         <button class="btn btn-ghost btn-sm grow" id="crop-full" type="button" data-i18n="fullPage"></button>
                     </div>
                     <button class="btn btn-blue btn-sm apply-all" type="button" data-apply="crop" data-i18n="applyAll"></button>
@@ -767,12 +1345,28 @@
                         <input type="range" id="tilt" min="-45" max="45" step="0.5" value="0">
                     </div>
                     <div class="field">
-                        <span data-i18n="orient"></span>
-                        <div class="segmented" id="orient-toggle">
-                            <button type="button" data-v="keep" data-i18n="orientKeep"></button>
-                            <button type="button" data-v="portrait" data-i18n="orientPortrait"></button>
-                            <button type="button" data-v="landscape" data-i18n="orientLandscape"></button>
+                        <div class="field-head">
+                            <label for="vertical-perspective" data-i18n="verticalPerspective"></label>
+                            <span><output id="vertical-perspective-val">0%</output>
+                            <button class="btn btn-ghost btn-sm" id="vertical-perspective-reset" type="button" data-i18n="resetAdj"></button></span>
                         </div>
+                        <input type="range" id="vertical-perspective" min="-30" max="30" step="1" value="0">
+                    </div>
+                    <div class="field">
+                        <div class="field-head">
+                            <label for="keystone-correction" data-i18n="keystoneCorrection"></label>
+                            <span><output id="keystone-correction-val">0%</output>
+                            <button class="btn btn-ghost btn-sm" id="keystone-correction-reset" type="button" data-i18n="resetAdj"></button></span>
+                        </div>
+                        <input type="range" id="keystone-correction" min="-30" max="30" step="1" value="0">
+                    </div>
+                    <div class="field">
+                        <div class="field-head">
+                            <label for="fit-scale" data-i18n="fitScale"></label>
+                            <span><output id="fit-scale-val">100%</output>
+                            <button class="btn btn-ghost btn-sm" id="fit-scale-reset" type="button" data-i18n="resetAdj"></button></span>
+                        </div>
+                        <input type="range" id="fit-scale" min="70" max="130" step="1" value="100">
                     </div>
                     <button class="btn btn-blue btn-sm apply-all" type="button" data-apply="transform" data-i18n="applyAll"></button>
                 </div>
@@ -782,11 +1376,7 @@
             <details class="tool">
                 <summary data-i18n="secResize"></summary>
                 <div class="tool-body">
-                    <div class="segmented" id="resize-mode">
-                        <button type="button" data-v="none" data-i18n="resizeNone"></button>
-                        <button type="button" data-v="px" data-i18n="resizePx"></button>
-                        <button type="button" data-v="pct" data-i18n="resizePct"></button>
-                    </div>
+                    <div class="resize-pixel-note" data-i18n="resizePx"></div>
                     <div id="resize-px" class="tool-body" style="padding:0">
                         <div class="grid-2">
                             <label class="field"><span data-i18n="width"></span><input type="number" id="rs-w" min="1" max="10000"></label>
@@ -794,44 +1384,7 @@
                         </div>
                         <label class="checkbox"><input type="checkbox" id="rs-lock" checked> <span data-i18n="lockRatio"></span></label>
                     </div>
-                    <div id="resize-pct" class="row" style="display:none">
-                        <div class="chips" id="pct-chips">
-                            <button type="button" class="chip" data-pct="25">25%</button>
-                            <button type="button" class="chip" data-pct="50">50%</button>
-                            <button type="button" class="chip" data-pct="75">75%</button>
-                            <button type="button" class="chip" data-pct="100">100%</button>
-                        </div>
-                        <input type="number" id="rs-pct" min="1" max="400" style="width:90px"> %
-                    </div>
                     <button class="btn btn-blue btn-sm apply-all" type="button" data-apply="resize" data-i18n="applyAll"></button>
-                </div>
-            </details>
-
-            <!-- Enhance -->
-            <details class="tool">
-                <summary data-i18n="secEnhance"></summary>
-                <div class="tool-body">
-                    <div class="segmented" id="filter-toggle">
-                        <button type="button" data-v="none" data-i18n="fOriginal"></button>
-                        <button type="button" data-v="gray" data-i18n="fGray"></button>
-                        <button type="button" data-v="bw" data-i18n="fBW"></button>
-                    </div>
-                    <div class="field">
-                        <div class="field-head"><label for="adj-brightness" data-i18n="brightness"></label><output id="adj-brightness-val">0</output></div>
-                        <input type="range" id="adj-brightness" min="-100" max="100" value="0">
-                    </div>
-                    <div class="field">
-                        <div class="field-head"><label for="adj-contrast" data-i18n="contrast"></label><output id="adj-contrast-val">0</output></div>
-                        <input type="range" id="adj-contrast" min="-100" max="100" value="0">
-                    </div>
-                    <div class="field">
-                        <div class="field-head"><label for="adj-sharpness" data-i18n="sharpness"></label><output id="adj-sharpness-val">0</output></div>
-                        <input type="range" id="adj-sharpness" min="0" max="100" value="0">
-                    </div>
-                    <div class="row">
-                        <button class="btn btn-ghost btn-sm" id="adj-reset" type="button" data-i18n="resetAdj"></button>
-                        <button class="btn btn-blue btn-sm" type="button" data-apply="enhance" data-i18n="applyAll"></button>
-                    </div>
                 </div>
             </details>
 
@@ -856,31 +1409,44 @@
                 <select id="exp-pack">
                     <option value="zip" data-i18n="packZip"></option>
                     <option value="pdf" data-i18n="packPdf"></option>
+                    <option value="pdf-pages" data-i18n="packPdfPages">PDF مستقل لكل صفحة</option>
                 </select>
             </label>
             <div class="field">
-                <div class="field-head"><label for="exp-quality" data-i18n="quality"></label><output id="exp-quality-val">90%</output></div>
+                <div class="field-head"><label for="exp-quality" data-i18n="quality"></label><output id="exp-quality-val">100%</output></div>
                 <input type="range" id="exp-quality" min="60" max="100" value="90">
                 <span class="hint" id="quality-hint"></span>
             </div>
+            <label class="field"><span>التسمية / Naming</span>
+                <select id="exp-name-mode"><option value="keep">الإبقاء على الاسم نفسه / Keep original</option><option value="change">تغيير الاسم / Change name</option></select>
+            </label>
             <label class="field"><span data-i18n="pattern"></span>
                 <input type="text" id="exp-pattern" value="{name}_{n}" spellcheck="false" dir="ltr">
                 <span class="hint" data-i18n="patternHint"></span>
             </label>
             <label class="field"><span data-i18n="archiveName"></span>
-                <input type="text" id="exp-archive" value="passports_extracted" spellcheck="false" dir="ltr">
+                <input type="text" id="exp-archive" value="processed_files" spellcheck="false" dir="ltr">
             </label>
+        </div>
+        <div class="export-scope-row">
+            <label class="field"><span>نطاق العملية</span>
+                <select id="batch-scope"><option value="current">العنصر الحالي</option><option value="selected">العناصر المحددة</option><option value="all">كل العناصر</option></select>
+            </label>
+            <span class="hint export-naming-note" data-i18n="patternHint"></span>
         </div>
         <div class="export-actions">
             <span class="estimate" id="estimate"></span>
             <div class="row">
                 <button class="btn btn-ghost" id="download-current" type="button">⬇ <span data-i18n="downloadCurrent"></span></button>
-                <button class="btn btn-blue" id="download-all-zip" type="button">📦 <span id="download-all-label"></span></button>
+                <button class="btn btn-blue" id="download-all-zip" type="button">⬇ <span id="download-all-label">تحميل الكل إلى Downloads</span></button><button class="btn btn-ghost" id="download-all-folder" type="button">اختيار مجلد آخر</button>
             </div>
         </div>
     </section>
 
-    <div class="grid-container" id="results-grid"></div>
+    <!-- Hidden compatibility mount. The source queue is the single visible item manager. -->
+    <section id="results-section" hidden aria-hidden="true"><div id="results-grid"></div></section>
+
+
 
     <footer data-i18n="footer"></footer>
 </div>
@@ -893,9 +1459,14 @@
        ========================================================= */
     const I18N = {
         ar: {
-            title: 'مُحوّل وقاصّ جوازات السفر متعدد الصفحات (معالجة دفعة متعددة الملفات)',
-            subtitle: 'ارفع ملفات PDF أو صوراً أو أرشيف ZIP — يتم قص الجوازات تلقائياً، ويمكنك تعديل كل صفحة ثم تنزيل النتائج دفعة واحدة.',
-            badge: '⚡ معالجة سريعة داخل متصفحك 100% — لا يتم رفع أي ملف',
+            title: 'IbraLab — مساحة عمل لمعالجة الملفات',
+            resultsTitle: 'قائمة الصفحات والنتائج',
+            resultsSubtitle: 'اختر عنصراً لمتابعة معاينته وتحريره',
+            inputsTitle: 'المدخلات الأصلية — جميع الملفات والصفحات',
+            inputsSubtitle: 'حدد الملفات أو صفحات PDF مباشرة من هنا، ثم طبّق الإعدادات على المحدد فقط.',
+            sourceSort: 'الترتيب', sourceSortOriginal: 'ترتيب الإدخال', sourceSortName: 'الاسم', sourceSortLargest: 'الأكبر أولاً',
+            undoAction: 'تراجع (Ctrl+Z)', selectItems: 'تحديد عناصر', selectModeDone: 'إنهاء التحديد', selectAll: 'تحديد الكل', clearSelection: 'إلغاء التحديد', duplicateSelected: '⧉ تكرار الصورة / المحدد', deleteSelected: 'حذف المحدد', renameInputs: 'إعادة تسمية', selectedCount: 'محدّد: {n}', applySelected: 'تطبيق على المحدّدين', applySelectedSettings: 'تطبيق كل الإعدادات على المحدّدين',
+            subtitle: 'يعالج ملفات PDF والصور وأرشيفات ZIP في مساحة عمل واحدة. استعرض المحتوى، عدّل الصفحات والصور، ثم صدّر النتائج بالطريقة التي تناسبك.',
             dropText: 'اسحب الملفات هنا (ملف واحد أو عدة ملفات)، أو اضغط للاختيار',
             dropHint: 'PDF، JPG، PNG، WebP أو ZIP',
             cancel: 'إلغاء',
@@ -935,19 +1506,20 @@
             rotR: '90° يمين',
             flipH: 'قلب أفقي',
             flipV: 'قلب عمودي',
-            tilt: 'تصحيح الميلان',
+            tilt: 'تصحيح الميلان أفقياً',
+            verticalPerspective: 'تصحيح المنظور العمودي',
+            keystoneCorrection: 'تصحيح حجر الزاوية / شبه المنحرف',
+            fitScale: 'الملاءمة / مقياس الإطار',
             orient: 'الاتجاه عند الحفظ',
             orientKeep: 'كما هو',
             orientPortrait: 'عمودي',
             orientLandscape: 'أفقي',
             secResize: '📐 تغيير الحجم',
-            resizeNone: 'الأصلي',
-            resizePx: 'بكسل',
-            resizePct: 'نسبة مئوية',
+            resizePx: 'الأبعاد بالبكسل فقط',
             width: 'العرض (px)',
             height: 'الارتفاع (px)',
             lockRatio: 'قفل نسبة الأبعاد',
-            secEnhance: '🎨 التحسين والألوان',
+
             fOriginal: 'الأصلي',
             fGray: 'رمادي',
             fBW: 'أبيض وأسود',
@@ -965,7 +1537,6 @@
             quality: 'جودة الضغط',
             qualityPng: 'PNG بدون فقدان — الجودة تؤثر فقط عند الدمج في PDF.',
             qualityLossy: 'جودة أقل = حجم أصغر.',
-            pdfWebpNote: 'تنبيه: PDF لا يدعم WebP هنا؛ ستُحوَّل الصور إلى JPEG عند إنشاء PDF.',
             pattern: 'نمط اسم الملف',
             patternHint: 'الرموز: {name} اسم الملف الأصلي، {n} الرقم التسلسلي، {page} رقم الصفحة',
             archiveName: 'اسم ملف ZIP / PDF',
@@ -991,12 +1562,18 @@
             webpFallback: 'المتصفح لا يدعم WebP — تم الحفظ بصيغة PNG.',
             busy: 'يرجى الانتظار حتى تنتهي العملية الحالية أو إلغاؤها.',
             footer: 'جميع العمليات تُنفّذ محلياً بالكامل عبر Canvas API و PDF.js و JSZip — لا تغادر ملفاتك جهازك.',
+            inputUnknownFormat: 'صيغة غير معروفة',
             langBtn: 'English'
         },
         en: {
-            title: 'Passport Cropper & Converter (Batch, Multi-file)',
-            subtitle: 'Upload PDFs, images or ZIP archives — passports are cropped automatically, every page can be fine-tuned, and all results download in one go.',
-            badge: '⚡ 100% in-browser processing — no files are uploaded',
+            title: 'IbraLab — Document & File Workspace',
+            resultsTitle: 'Pages & results',
+            resultsSubtitle: 'Select an item to preview and edit it',
+            inputsTitle: 'Original inputs — all files and pages',
+            inputsSubtitle: 'All input images listed with their file name and format',
+            sourceSort: 'Sort', sourceSortOriginal: 'Import order', sourceSortName: 'Name', sourceSortLargest: 'Largest first',
+            undoAction: 'Undo (Ctrl+Z)', selectItems: 'Select items', selectModeDone: 'Done selecting', selectAll: 'Select all', clearSelection: 'Clear selection', duplicateSelected: '⧉ Duplicate current / selected', deleteSelected: 'Delete selected', renameInputs: 'Rename', selectedCount: 'Selected: {n}', applySelected: 'Apply to selected', applySelectedSettings: 'Apply all settings to selected',
+            subtitle: 'Bring PDFs, images and ZIP archives into one workspace. Review, edit and export your files in one place.',
             dropText: 'Drag files here (one or many), or tap to choose',
             dropHint: 'PDF, JPG, PNG, WebP or ZIP',
             cancel: 'Cancel',
@@ -1036,19 +1613,20 @@
             rotR: '90° right',
             flipH: 'Flip horizontal',
             flipV: 'Flip vertical',
-            tilt: 'Tilt / deskew',
+            tilt: 'Horizontal deskew',
+            verticalPerspective: 'Vertical Perspective Correction',
+            keystoneCorrection: 'Keystone Correction',
+            fitScale: 'Fit / Scale (100% = full fit)',
             orient: 'Orientation on save',
             orientKeep: 'Keep',
             orientPortrait: 'Portrait',
             orientLandscape: 'Landscape',
             secResize: '📐 Resize',
-            resizeNone: 'Original',
-            resizePx: 'Pixels',
-            resizePct: 'Percent',
+            resizePx: 'Pixel dimensions only',
             width: 'Width (px)',
             height: 'Height (px)',
             lockRatio: 'Lock aspect ratio',
-            secEnhance: '🎨 Enhance & color',
+
             fOriginal: 'Original',
             fGray: 'Grayscale',
             fBW: 'Black & White',
@@ -1063,6 +1641,7 @@
             pack: 'Download as',
             packZip: 'ZIP archive',
             packPdf: 'Single merged PDF',
+            packPdfPages: 'Separate PDF per page',
             quality: 'Compression quality',
             qualityPng: 'PNG is lossless — quality only applies when merging into a PDF.',
             qualityLossy: 'Lower quality = smaller files.',
@@ -1091,6 +1670,7 @@
             webpFallback: 'This browser cannot encode WebP — saved as PNG instead.',
             busy: 'Please wait for the current task to finish or cancel it.',
             footer: 'Everything runs locally via Canvas API, PDF.js and JSZip — your files never leave your device.',
+            inputUnknownFormat: 'Unknown format',
             langBtn: 'العربية'
         }
     };
@@ -1107,8 +1687,8 @@
             document.documentElement.lang = lang;
             document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
             document.title = lang === 'ar'
-                ? 'مُحوّل وقاصّ جوازات السفر متعدد الصفحات | PDF to Passport Image Batch'
-                : 'Passport PDF & Image Batch Cropper';
+                ? 'IbraLab | مساحة عمل لمعالجة المستندات والملفات'
+                : 'IbraLab | Document & File Workspace';
             document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
             document.querySelectorAll('[data-i18n-title]').forEach(el => {
                 el.title = t(el.dataset.i18nTitle);
@@ -1140,7 +1720,10 @@
     const progressText = $('progress-text');
     const progressFill = $('progress-fill');
     const controls = $('controls');
+    const resultsSection = $('results-section');
     const resultsGrid = $('results-grid');
+    const inputsSection = $('inputs-section');
+    const inputsGrid = $('inputs-grid');
     const thresholdInput = $('threshold');
     const thresholdVal = $('threshold-val');
     const workspace = $('workspace');
@@ -1148,42 +1731,48 @@
     const viewer = $('viewer');
     const stage = $('stage');
     const viewCanvas = $('view-canvas');
+    const originalView = $('original-view');
     const cropBox = $('crop-box');
 
-    const MAX_AREA = 16000000; // iOS Safari canvas area safety limit
+    const MAX_AREA = 65000000;
+    // Defensive limits keep a local browser tab from being exhausted by huge inputs.
+    const MAX_INPUT_FILES = 500;
+    const MAX_ARCHIVE_BYTES = 250 * 1024 * 1024;
+    const MAX_ARCHIVE_ENTRIES = 2000;
+    const MAX_ARCHIVE_UNCOMPRESSED = 1024 * 1024 * 1024;
+    const MAX_ENTRY_BYTES = 100 * 1024 * 1024;
     const MIN_CROP = 12;
     const ZOOMS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 
     const RATIOS = [
         { id: 'auto', key: 'ratioAuto' },
         { id: 'free', key: 'ratioFree' },
-        { id: '1:1', r: 1, label: '1:1' },
-        { id: '4:3', r: 4 / 3, label: '4:3' },
-        { id: '3:4', r: 3 / 4, label: '3:4' },
-        { id: 'a4', r: 210 / 297, key: 'ratioA4' },
-        { id: 'a4l', r: 297 / 210, key: 'ratioA4L' },
-        { id: 'id', r: 85.6 / 53.98, key: 'ratioID' },
-        { id: 'passport', r: 125 / 88, key: 'ratioPassport' },
-        { id: 'photo', r: 35 / 45, key: 'ratioPhoto' },
-        { id: '2:3', r: 2 / 3, key: 'ratioPortrait' }
+
     ];
 
-    let items = [];          // ordered list of processed pages / images
+    let items = [];
+    let inputImages = [];
+    let multiSelectMode = false;
+    const selectedInputIds = new Set();
+    let dragCopyIntent = false;
     let fileCount = 0;
     let seqCounter = 0;
     let idCounter = 0;
-    let cur = null;          // currently selected item
-    let mode = 'preview';    // 'preview' | 'crop'
+    let cur = null;
+    let mode = 'preview';
     let zoom = 1;
-    let job = null;          // { cancelled: bool } while loading/exporting
+    let job = null;
 
     const defaultSettings = () => ({
-        crop: null,          // null = auto-detected rect
+        crop: null,
         ratio: 'auto',
         rot: 0,
         flipH: false,
         flipV: false,
         tilt: 0,
+        verticalPerspective: 0,
+        keystone: 0,
+        fitScale: 100,
         orient: 'keep',
         resize: { mode: 'none', w: 0, h: 0, lock: true, pct: 100 },
         filter: 'none',
@@ -1193,6 +1782,151 @@
     });
 
     const clone = o => JSON.parse(JSON.stringify(o));
+
+   // Ten-step undo & redo history. Consecutive slider/input events are coalesced.
+    const MAX_HISTORY_STEPS = 10;
+    const undoStack = [];
+    const redoStack = [];
+    let historyBaseline = null;
+    let historyTimer = null;
+
+    function captureHistoryState() {
+        return {
+            order: items.map(it => it.id),
+            refs: items.slice(),
+            currentId: cur?.id ?? null,
+            settings: Object.fromEntries(items.map(it => [it.id, clone(it.settings)])),
+            names: Object.fromEntries(items.map(it => [
+                it.id,
+                {
+                    baseName: it.baseName,
+                    renameBaseName: it.renameBaseName || '',
+                    outputBaseName: it.outputBaseName || ''
+                }
+            ]))
+        };
+    }
+
+    function sameHistoryState(a, b) {
+        return !!a && !!b
+            && a.currentId === b.currentId
+            && JSON.stringify(a.order) === JSON.stringify(b.order)
+            && JSON.stringify(a.settings) === JSON.stringify(b.settings)
+            && JSON.stringify(a.names || {}) === JSON.stringify(b.names || {});
+    }
+
+    function commitHistoryState() {
+        const next = captureHistoryState();
+        if (historyBaseline && !sameHistoryState(historyBaseline, next)) {
+            undoStack.push(historyBaseline);
+            if (undoStack.length > MAX_HISTORY_STEPS) undoStack.shift();
+            redoStack.length = 0;
+        }
+        historyBaseline = next;
+        updateUndoButton();
+    }
+
+    function scheduleHistoryCommit() {
+        clearTimeout(historyTimer);
+        historyTimer = setTimeout(commitHistoryState, 450);
+    }
+
+    function updateUndoButton() {
+        const undoBtn = $('undo-btn');
+        const redoBtn = $('redo-btn');
+        if (undoBtn) undoBtn.disabled = undoStack.length === 0;
+        if (redoBtn) redoBtn.disabled = redoStack.length === 0;
+    }
+
+    function applyHistorySnapshot(state) {
+        if (!state) return;
+        const byId = new Map([...(state.refs || []), ...items].map(it => [it.id, it]));
+        const restoredItems = state.order.map(id => byId.get(id)).filter(Boolean);
+
+        // Ensure DOM cards exist for any item that was previously removed
+        const wasEmpty = items.length === 0;
+        items = restoredItems;
+        inputImages = [...items];
+
+        for (const it of items) {
+            if (!it.card) createCard(it);
+            if (!it.inputCard) createInputCard(it);
+        }
+
+        for (const [id, settings] of Object.entries(state.settings)) {
+            const it = byId.get(Number(id));
+            if (it) {
+                it.settings = clone(settings);
+                invalidate(it);
+            }
+        }
+
+        for (const [id, names] of Object.entries(state.names || {})) {
+            const it = byId.get(Number(id));
+            if (it) {
+                it.baseName = names.baseName;
+                it.renameBaseName = names.renameBaseName || '';
+                it.outputBaseName = names.outputBaseName || '';
+            }
+        }
+
+        if (wasEmpty && items.length) {
+            controls.style.display = 'flex';
+            inputsSection.classList.add('show');
+            workspace.classList.add('show');
+            exportPanel.classList.add('show');
+            dropZone.classList.add('compact');
+        }
+
+        cur = byId.get(state.currentId) || items[0] || null;
+        reorderCards();
+        items.forEach(it => { updateCard(it); updateInputCard(it); });
+        if (cur) select(cur);
+        refreshAfterChange(items);
+        historyBaseline = captureHistoryState();
+        updateUndoButton();
+    }
+
+    function undoLastAction() {
+        clearTimeout(historyTimer);
+        if (!undoStack.length) return;
+        const currentSnapshot = captureHistoryState();
+        const prevState = undoStack.pop();
+        redoStack.push(currentSnapshot);
+        if (redoStack.length > MAX_HISTORY_STEPS) redoStack.shift();
+        applyHistorySnapshot(prevState);
+        toast(lang === 'ar' ? 'تم التراجع خطوة للخلف' : 'Undone one step', 1500);
+    }
+
+    function redoLastAction() {
+        clearTimeout(historyTimer);
+        if (!redoStack.length) return;
+        const currentSnapshot = captureHistoryState();
+        const nextState = redoStack.pop();
+        undoStack.push(currentSnapshot);
+        if (undoStack.length > MAX_HISTORY_STEPS) undoStack.shift();
+        applyHistorySnapshot(nextState);
+        toast(lang === 'ar' ? 'تمت إعادة التعديل' : 'Redone one step', 1500);
+    }
+
+    document.addEventListener('keydown', e => {
+        const tag = e.target?.tagName?.toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || e.target?.isContentEditable) return;
+        const mod = e.ctrlKey || e.metaKey;
+        if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+            e.preventDefault();
+            undoLastAction();
+        } else if ((mod && e.key.toLowerCase() === 'y') || (mod && e.key.toLowerCase() === 'z' && e.shiftKey)) {
+            e.preventDefault();
+            redoLastAction();
+        }
+    });
+
+    document.addEventListener('click', e => {
+        if (e.target.closest('#undo-btn')) undoLastAction();
+        else if (e.target.closest('#redo-btn')) redoLastAction();
+    });
+
     const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
     const yieldUI = () => new Promise(r => setTimeout(r, 0));
     const CANCEL = Symbol('cancel');
@@ -1216,6 +1950,28 @@
         c.width = Math.max(1, Math.round(w));
         c.height = Math.max(1, Math.round(h));
         return c;
+    }
+
+    function detectImageFormat(name = '', mime = '') {
+        const m = String(mime || '').toLowerCase();
+        const extMatch = String(name || '').toLowerCase().match(/\.([a-z0-9]+)$/);
+        const extRaw = extMatch ? extMatch[1] : '';
+        const ext = extRaw === 'jpeg' ? 'jpg' : extRaw;
+
+        let label = '';
+        if (m === 'image/jpeg' || ext === 'jpg') label = 'JPEG';
+        else if (m === 'image/png' || ext === 'png') label = 'PNG';
+        else if (m === 'image/webp' || ext === 'webp') label = 'WEBP';
+        else if (m === 'image/gif' || ext === 'gif') label = 'GIF';
+        else if (m === 'image/bmp' || ext === 'bmp') label = 'BMP';
+        else if (m.startsWith('image/')) label = m.replace(/^image\//, '').toUpperCase();
+        else if (ext) label = ext.toUpperCase();
+        else label = t('inputUnknownFormat');
+
+        return {
+            label,
+            ext: ext || (label !== t('inputUnknownFormat') ? label.toLowerCase() : '')
+        };
     }
 
     /* =========================================================
@@ -1263,52 +2019,80 @@
         if (e.target.files.length > 0) handleFiles([...e.target.files]);
         fileInput.value = '';
     });
+    const folderInput = $('folder-input');
+    $('drop-zone').addEventListener('dblclick', () => folderInput?.click());
+    $('folder-btn')?.addEventListener('click', () => folderInput?.click());
+    folderInput?.addEventListener('change', e => {
+        if (e.target.files.length > 0) handleFiles([...e.target.files]);
+        folderInput.value = '';
+    });
 
-    const IMG_EXT = /\.(png|jpe?g|webp|gif|bmp)$/i;
+    const IMG_EXT = /\.(png|jpe?g|webp|gif|bmp|tiff?)$/i;
     const kindOf = (name, type = '') => {
         if (type === 'application/pdf' || /\.pdf$/i.test(name)) return 'pdf';
         if (/zip/.test(type) || /\.zip$/i.test(name)) return 'zip';
+        if (/rar/.test(type) || /\.rar$/i.test(name)) return 'rar';
         if (type.startsWith('image/') || IMG_EXT.test(name)) return 'image';
         return null;
     };
     const baseName = n => n.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '');
+    const cleanFileName = n => n.replace(/^.*[\\/]/, '');
 
     async function handleFiles(files) {
         if (job) return toast(t('busy'));
+        files = files.slice(0, MAX_INPUT_FILES);
+        if (!files.length) return;
         const myJob = startJob();
         setProgress(t('reading'), 0);
         const skipped = [];
         let entries = [];
 
         try {
-            // Expand ZIP archives into their PDFs/images
             for (const f of files) {
                 const k = kindOf(f.name, f.type);
-                if (k === 'zip') {
+                if (k === 'rar') {
+                    skipped.push(f.name + (lang === 'ar' ? ' — يلزم فك RAR محلياً' : ' — local RAR decoder required'));
+                    continue;
+                } else if (k === 'zip') {
                     if (!window.JSZip) { skipped.push(f.name); continue; }
+                    if (f.size > MAX_ARCHIVE_BYTES) {
+                        skipped.push(f.name + (lang === 'ar' ? ' — الأرشيف أكبر من الحد المسموح' : ' — archive exceeds the safety limit'));
+                        continue;
+                    }
                     try {
                         const zip = await JSZip.loadAsync(f);
-                        if (myJob.cancelled) throw CANCEL;
-                        const names = Object.keys(zip.files)
+                        const allNames = Object.keys(zip.files);
+                        if (allNames.length > MAX_ARCHIVE_ENTRIES) throw new Error(lang === 'ar' ? 'الأرشيف يحتوي على ملفات كثيرة جداً' : 'archive contains too many entries');
+                        let uncompressed = 0;
+                        const names = allNames
                             .filter(n => !zip.files[n].dir && !/(^|\/)(__MACOSX|\.)/.test(n))
                             .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
                         for (const n of names) {
+                            const entry = zip.files[n];
+                            const declared = Number(entry._data?.uncompressedSize || 0);
+                            if (declared > MAX_ENTRY_BYTES || uncompressed + declared > MAX_ARCHIVE_UNCOMPRESSED) {
+                                skipped.push(n + (lang === 'ar' ? ' — تم تجاوزه لحماية الذاكرة' : ' — skipped for memory safety'));
+                                continue;
+                            }
                             const kk = kindOf(n);
                             if (kk === 'pdf' || kk === 'image') {
-                                const blob = await zip.files[n].async('blob');
-                                if (myJob.cancelled) throw CANCEL;
-                                entries.push({ name: n.replace(/^.*\//, ''), kind: kk, blob });
+                                const blob = await entry.async('blob');
+                                if (blob.size > MAX_ENTRY_BYTES || uncompressed + blob.size > MAX_ARCHIVE_UNCOMPRESSED) {
+                                    skipped.push(n + (lang === 'ar' ? ' — تم تجاوزه لحماية الذاكرة' : ' — skipped for memory safety'));
+                                    continue;
+                                }
+                                uncompressed += blob.size;
+                                entries.push({ name: n, kind: kk, blob, archive: f.name });
                             } else skipped.push(n);
                         }
-                    } catch (err) { skipped.push(f.name); }
+                    } catch (err) { skipped.push(f.name + (err.message ? ' — ' + err.message : '')); }
                 } else if (k) {
-                    entries.push({ name: f.name, kind: k, blob: f });
+                    entries.push({ name: f.name, kind: k, blob: f, archive: null });
                 } else skipped.push(f.name);
                 if (myJob.cancelled) throw CANCEL;
             }
 
             const F = entries.length;
-            let added = 0;
             for (let fi = 0; fi < F; fi++) {
                 const en = entries[fi];
                 if (myJob.cancelled) throw CANCEL;
@@ -1323,18 +2107,26 @@
                             if (myJob.cancelled) { pdf.destroy(); throw CANCEL; }
                             setProgress(t('loading', { f: fi + 1, F, p, P }), (fi + (p - 1) / P) / F);
                             const source = await renderPdfPage(pdf, p);
-                            if (myJob.cancelled) { source.width = source.height = 0; pdf.destroy(); throw CANCEL; }
-                            addItem({ source, fileName: en.name, page: p, pageCount: P });
-                            added++;
+                            addItem({ source, fileName: en.name, page: p, pageCount: P, archiveName: en.archive, sourceKind: 'pdf' });
                             await yieldUI();
                         }
                         pdf.destroy();
                     } else {
                         setProgress(t('loading', { f: fi + 1, F, p: 1, P: 1 }), fi / F);
                         const source = await loadImageToCanvas(en.blob);
-                        if (myJob.cancelled) { source.width = source.height = 0; throw CANCEL; }
-                        addItem({ source, fileName: en.name, page: null, pageCount: 1 });
-                        added++;
+                        const fmtInfo = detectImageFormat(en.name, en.blob.type);
+                        addItem({
+                            source,
+                            fileName: en.name,
+                            page: null,
+                            pageCount: 1,
+                            archiveName: en.archive,
+                            sourceKind: 'image',
+                            mimeType: en.blob.type || '',
+                            formatLabel: fmtInfo.label,
+                            formatExt: fmtInfo.ext,
+                            originalBlob: en.blob
+                        });
                         await yieldUI();
                     }
                 } catch (err) {
@@ -1349,30 +2141,70 @@
             if (err === CANCEL) toast(items.length ? t('cancelledKept', { n: items.length }) : t('cancelled'));
             else { console.error(err); toast(String(err.message || err), 5000); }
         } finally {
-            if (job === myJob) {
-                endJob();
-                refreshAllText();
-                scheduleEstimate();
-            }
+            endJob();
+            refreshAllText();
+            scheduleEstimate();
         }
     }
 
     async function renderPdfPage(pdf, pageNum) {
         const page = await pdf.getPage(pageNum);
         const base = page.getViewport({ scale: 1 });
-        // 2x scale = balance between speed and sharpness, capped for mobile canvas limits
-        const scale = Math.min(2.0, Math.sqrt(MAX_AREA / (base.width * base.height)));
+        let targetW = base.width;
+        let targetH = base.height;
+        try {
+            if (window.pdfjsLib && window.pdfjsLib.OPS) {
+                const opList = await page.getOperatorList();
+                for (let idx = 0; idx < opList.fnArray.length; idx++) {
+                    const fn = opList.fnArray[idx];
+                    if (fn === pdfjsLib.OPS.paintImageXObject || fn === pdfjsLib.OPS.paintInlineImageXObject) {
+                        const args = opList.argsArray[idx] || [];
+                        const imgKey = args[0];
+                        let imgObj = null;
+                        if (typeof imgKey === 'string' && page.objs && page.objs.has(imgKey)) {
+                            imgObj = page.objs.get(imgKey);
+                        } else if (typeof imgKey === 'object' && imgKey && imgKey.width && imgKey.height) {
+                            imgObj = imgKey;
+                        }
+                        if (imgObj && imgObj.width && imgObj.height) {
+                            const aspectDiff = Math.abs((imgObj.width / imgObj.height) - (base.width / base.height));
+                            if (aspectDiff < 0.35) {
+                                targetW = Math.max(targetW, imgObj.width);
+                                targetH = Math.max(targetH, imgObj.height);
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (_) { /* fallback to viewport scale */ }
+        const maxSideScale = Math.max(targetW / Math.max(1, base.width), targetH / Math.max(1, base.height));
+        const areaScale = Math.sqrt(MAX_AREA / Math.max(1, base.width * base.height));
+        const scale = Math.min(8, Math.max(4, maxSideScale, 1), areaScale);
         const viewport = page.getViewport({ scale });
         const canvas = makeCanvas(viewport.width, viewport.height);
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
         ctx.fillStyle = '#fff';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
         await page.render({ canvasContext: ctx, viewport }).promise;
         page.cleanup();
         return canvas;
     }
 
     function loadImageToCanvas(blob) {
+        if (/\.tiff?$/i.test(blob.name || '') || blob.type === 'image/tiff') {
+            return blob.arrayBuffer().then(buf => {
+                if (!window.UTIF) throw new Error('TIFF decoder unavailable');
+                const ifds = UTIF.decode(buf);
+                if (!ifds.length) throw new Error('empty TIFF');
+                UTIF.decodeImage(buf, ifds[0]);
+                const rgba = UTIF.toRGBA8(ifds[0]);
+                const c = makeCanvas(ifds[0].width, ifds[0].height);
+                c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba), c.width, c.height), 0, 0);
+                return c;
+            });
+        }
         return new Promise((resolve, reject) => {
             const url = URL.createObjectURL(blob);
             const img = new Image();
@@ -1392,35 +2224,56 @@
         });
     }
 
-    function addItem({ source, fileName, page, pageCount }) {
+    function addItem({ source, fileName, page, pageCount, archiveName = null, sourceKind = null, mimeType = '', formatLabel = '', formatExt = '', originalBlob = null }) {
+        const kind = sourceKind || (page ? 'pdf' : 'image');
         const item = {
             id: ++idCounter,
             seq: ++seqCounter,
             fileName,
+            displayName: cleanFileName(fileName),
             baseName: baseName(fileName),
-            page, pageCount,
+            archiveName,
+            sourceKind: kind,
+            mimeType,
+            formatLabel,
+            formatExt,
+            page,
+            pageCount,
             source,
+            originalBlob,
+            originalUrl: originalBlob && kind === 'image' ? URL.createObjectURL(originalBlob) : null,
             autoRect: null,
             settings: defaultSettings(),
             version: 0,
             out: null,
             est: null,
-            card: null
+            card: null,
+            inputCard: null
         };
         item.autoRect = detectCropRect(source);
         items.push(item);
         createCard(item);
         updateCard(item);
+
+        // Keep a distinct source-input card for EVERY imported item (images and PDF pages).
+        inputImages.push(item);
+        createInputCard(item);
+        updateInputCard(item);
+        inputsSection.classList.add('show');
+        refreshInputSelectionUI();
+
         controls.style.display = 'flex';
+        resultsSection.classList.remove('show');
         workspace.classList.add('show');
         exportPanel.classList.add('show');
         dropZone.classList.add('compact');
         if (!cur) select(item);
         else refreshNav();
+        clearTimeout(historyTimer); historyBaseline = captureHistoryState(); undoStack.length = 0; updateUndoButton();
     }
 
     /* =========================================================
-       Auto crop detection (original fast step-sampling algorithm)
+       Auto crop detection
        ========================================================= */
     function detectCropRect(sourceCanvas) {
         const ctx = sourceCanvas.getContext('2d', { willReadFrequently: true });
@@ -1430,7 +2283,7 @@
         const threshold = parseInt(thresholdInput.value, 10);
 
         let minX = width, minY = height, maxX = 0, maxY = 0, found = false;
-        const step = 2; // القفز بمقدار 2 بكسل لسرعة معالجة قصوى
+        const step = Math.max(1, Math.min(8, Math.ceil(Math.sqrt((width * height) / 1000000))));
 
         for (let y = 0; y < height; y += step) {
             for (let x = 0; x < width; x += step) {
@@ -1445,7 +2298,7 @@
             }
         }
 
-        const padding = 15;
+        const padding = Math.max(8, Math.round(Math.min(width, height) * 0.004));
         if (found) {
             minX = Math.max(0, minX - padding);
             minY = Math.max(0, minY - padding);
@@ -1471,7 +2324,7 @@
     });
 
     /* =========================================================
-       Processing pipeline: crop → rotate/flip/tilt → orient → resize → enhance
+       Processing pipeline
        ========================================================= */
     const effCrop = it => it.settings.crop || it.autoRect;
     const fullRect = it => ({ x: 0, y: 0, w: it.source.width, h: it.source.height });
@@ -1483,14 +2336,14 @@
         let angle = s.rot + s.tilt;
         const swapped = q === 90 || q === 270;
         const ow = swapped ? r.h : r.w, oh = swapped ? r.w : r.h;
-        if ((s.orient === 'portrait' && ow > oh) || (s.orient === 'landscape' && oh > ow)) angle += 90;
         const rad = angle * Math.PI / 180;
         const cos = Math.abs(Math.cos(rad)), sin = Math.abs(Math.sin(rad));
-        return {
-            r, rad,
-            W: Math.max(1, Math.round(r.w * cos + r.h * sin)),
-            H: Math.max(1, Math.round(r.w * sin + r.h * cos))
-        };
+        const baseW = Math.max(1, Math.round(r.w * cos + r.h * sin));
+        const baseH = Math.max(1, Math.round(r.w * sin + r.h * cos));
+        const perspective = clamp((s.verticalPerspective ?? s.tiltVertical ?? 0) / 100, -0.35, 0.35);
+        const keystone = clamp((s.keystone || 0) / 100, -0.35, 0.35);
+        const fitScale = clamp((s.fitScale ?? 100) / 100, 0.7, 1.3);
+        return { r, rad, perspective, keystone, fitScale, baseW, baseH, W: baseW, H: baseH };
     }
 
     function targetDims(it, g) {
@@ -1508,10 +2361,121 @@
         return { w: Math.max(1, Math.round(w * s)), h: Math.max(1, Math.round(h * s)) };
     }
 
+    function perspectiveDestinationQuad(g) {
+        const p = g.perspective, k = g.keystone, w = g.baseW, h = g.baseH;
+        const topInset = Math.max(0, p) * w / 2;
+        const bottomInset = Math.max(0, -p) * w / 2;
+        const leftTopInset = Math.max(0, k) * h / 2;
+        const leftBottomInset = Math.max(0, k) * h / 2;
+        const rightTopInset = Math.max(0, -k) * h / 2;
+        const rightBottomInset = Math.max(0, -k) * h / 2;
+        // Map the full source rectangle into an in-frame destination quad. All
+        // source corners are retained; only the unused exterior becomes white.
+        return [
+            { x: topInset, y: leftTopInset },
+            { x: w - topInset, y: rightTopInset },
+            { x: w - bottomInset, y: h - rightBottomInset },
+            { x: bottomInset, y: h - leftBottomInset }
+        ];
+    }
+
+    function unitSquareToQuad(quad) {
+        const [p0, p1, p2, p3] = quad;
+        const dx1 = p1.x - p2.x, dx2 = p3.x - p2.x;
+        const dx3 = p0.x - p1.x + p2.x - p3.x;
+        const dy1 = p1.y - p2.y, dy2 = p3.y - p2.y;
+        const dy3 = p0.y - p1.y + p2.y - p3.y;
+        const den = dx1 * dy2 - dx2 * dy1;
+        let g = 0, h = 0;
+        if (Math.abs(dx3) + Math.abs(dy3) > 1e-8 && Math.abs(den) > 1e-8) {
+            g = (dx3 * dy2 - dx2 * dy3) / den;
+            h = (dx1 * dy3 - dx3 * dy1) / den;
+        }
+        return {
+            a: p1.x - p0.x + g * p1.x, b: p3.x - p0.x + h * p3.x, c: p0.x,
+            d: p1.y - p0.y + g * p1.y, e: p3.y - p0.y + h * p3.y, f: p0.y,
+            g, h
+        };
+    }
+
+    function mapHomography(H, u, v) {
+        const z = H.g * u + H.h * v + 1;
+        return { x: (H.a * u + H.b * v + H.c) / z, y: (H.d * u + H.e * v + H.f) / z };
+    }
+
+    function drawMappedTriangle(ctx, image, src, dst) {
+        const [s0, s1, s2] = src, [d0, d1, d2] = dst;
+        const x1 = s1.x - s0.x, y1 = s1.y - s0.y;
+        const x2 = s2.x - s0.x, y2 = s2.y - s0.y;
+        const determinant = x1 * y2 - x2 * y1;
+        if (Math.abs(determinant) < 1e-8) return;
+        const u1 = d1.x - d0.x, u2 = d2.x - d0.x;
+        const v1 = d1.y - d0.y, v2 = d2.y - d0.y;
+        const a = (u1 * y2 - u2 * y1) / determinant;
+        const c = (x1 * u2 - x2 * u1) / determinant;
+        const b = (v1 * y2 - v2 * y1) / determinant;
+        const d = (x1 * v2 - x2 * v1) / determinant;
+        const e = d0.x - a * s0.x - c * s0.y;
+        const f = d0.y - b * s0.x - d * s0.y;
+        const pad = 1;
+        const sx = Math.max(0, Math.floor(Math.min(s0.x, s1.x, s2.x)) - pad);
+        const sy = Math.max(0, Math.floor(Math.min(s0.y, s1.y, s2.y)) - pad);
+        const sr = Math.min(image.width, Math.ceil(Math.max(s0.x, s1.x, s2.x)) + pad);
+        const sb = Math.min(image.height, Math.ceil(Math.max(s0.y, s1.y, s2.y)) + pad);
+        if (sr <= sx || sb <= sy) return;
+        ctx.save();
+        // Fractional-pixel clip expansion prevents antialiasing hairlines between
+        // neighboring triangles while preserving their exact affine mappings.
+        const cx = (d0.x + d1.x + d2.x) / 3, cy = (d0.y + d1.y + d2.y) / 3;
+        const expand = p => {
+            const dx = p.x - cx, dy = p.y - cy, len = Math.hypot(dx, dy) || 1;
+            return { x: p.x + dx / len * 1.05, y: p.y + dy / len * 1.05 };
+        };
+        const c0 = expand(d0), c1 = expand(d1), c2 = expand(d2);
+        ctx.beginPath(); ctx.moveTo(c0.x, c0.y); ctx.lineTo(c1.x, c1.y); ctx.lineTo(c2.x, c2.y); ctx.closePath();
+        ctx.clip();
+        ctx.setTransform(a, b, c, d, e, f);
+        ctx.drawImage(image, sx, sy, sr - sx, sb - sy, sx, sy, sr - sx, sb - sy);
+        ctx.restore();
+    }
+
+    function renderPerspectiveMesh(source, g) {
+        const out = makeCanvas(g.W, g.H);
+        const ctx = out.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, out.width, out.height);
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+        const H = unitSquareToQuad(perspectiveDestinationQuad(g));
+        const cells = 24;
+        const points = Array.from({ length: cells + 1 }, (_, y) =>
+            Array.from({ length: cells + 1 }, (_, x) => mapHomography(H, x / cells, y / cells)));
+        for (let y = 0; y < cells; y++) {
+            for (let x = 0; x < cells; x++) {
+                const s00 = { x: g.W * x / cells, y: g.H * y / cells };
+                const s10 = { x: g.W * (x + 1) / cells, y: s00.y };
+                const s01 = { x: s00.x, y: g.H * (y + 1) / cells };
+                const s11 = { x: s10.x, y: s01.y };
+                const d00 = points[y][x], d10 = points[y][x + 1];
+                const d01 = points[y + 1][x], d11 = points[y + 1][x + 1];
+                drawMappedTriangle(ctx, source, [s00, s10, s11], [d00, d10, d11]);
+                drawMappedTriangle(ctx, source, [s00, s11, s01], [d00, d11, d01]);
+            }
+        }
+        return out;
+    }
+
+    function scaleToFrame(source, w, h, scale) {
+        const out = makeCanvas(w, h), ctx = out.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+        const dw = w * scale, dh = h * scale;
+        ctx.drawImage(source, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        return out;
+    }
+
     function render(it) {
         const s = it.settings;
         const g = geom(it);
-        let c = makeCanvas(g.W, g.H);
+        let c = makeCanvas(g.baseW, g.baseH);
         const ctx = c.getContext('2d');
         ctx.fillStyle = '#fff';
         ctx.fillRect(0, 0, c.width, c.height);
@@ -1521,16 +2485,19 @@
         ctx.scale(s.flipH ? -1 : 1, s.flipV ? -1 : 1);
         ctx.rotate(g.rad);
         ctx.drawImage(it.source, g.r.x, g.r.y, g.r.w, g.r.h, -g.r.w / 2, -g.r.h / 2, g.r.w, g.r.h);
+        if (Math.abs(g.perspective) > 0.0001 || Math.abs(g.keystone) > 0.0001) {
+            c = renderPerspectiveMesh(c, g);
+        }
+        if (Math.abs(g.fitScale - 1) > 0.0001) c = scaleToFrame(c, g.W, g.H, g.fitScale);
 
         const td = targetDims(it, g);
         if (td.w !== c.width || td.h !== c.height) c = resizeCanvas(c, td.w, td.h);
-        applyAdjust(c, s);
+        // Enhancement/color processing intentionally disabled: original colors are preserved.
         return c;
     }
 
     function resizeCanvas(src, w, h) {
         let curC = src;
-        // step-down halving for better quality when shrinking a lot
         while (curC.width / 2 >= w && curC.height / 2 >= h) {
             const half = makeCanvas(curC.width / 2, curC.height / 2);
             const hc = half.getContext('2d');
@@ -1546,50 +2513,6 @@
         return out;
     }
 
-    function applyAdjust(c, s) {
-        const tone = s.filter !== 'none' || s.brightness !== 0 || s.contrast !== 0;
-        if (!tone && !(s.sharpness > 0)) return;
-        const ctx = c.getContext('2d', { willReadFrequently: true });
-        const w = c.width, h = c.height;
-        const img = ctx.getImageData(0, 0, w, h);
-        const d = img.data;
-
-        if (s.sharpness > 0 && w > 2 && h > 2) {
-            const a = s.sharpness / 100 * 1.2;
-            const k = 1 + 4 * a;
-            const src = new Uint8ClampedArray(d);
-            const row = w * 4;
-            for (let y = 1; y < h - 1; y++) {
-                for (let x = 1; x < w - 1; x++) {
-                    const i = y * row + x * 4;
-                    for (let ch = 0; ch < 3; ch++) {
-                        const j = i + ch;
-                        d[j] = k * src[j] - a * (src[j - 4] + src[j + 4] + src[j - row] + src[j + row]);
-                    }
-                }
-            }
-        }
-
-        if (tone) {
-            const B = s.brightness * 2.55;
-            const C = s.contrast * 2.55;
-            const f = (259 * (C + 255)) / (255 * (259 - C));
-            const lut = new Uint8ClampedArray(256);
-            for (let i = 0; i < 256; i++) lut[i] = f * (i - 128) + 128 + B;
-            const gray = s.filter === 'gray', bw = s.filter === 'bw';
-            for (let i = 0; i < d.length; i += 4) {
-                let r = lut[d[i]], g = lut[d[i + 1]], b = lut[d[i + 2]];
-                if (gray || bw) {
-                    let y = 0.299 * r + 0.587 * g + 0.114 * b;
-                    if (bw) y = y >= 128 ? 255 : 0;
-                    r = g = b = y;
-                }
-                d[i] = r; d[i + 1] = g; d[i + 2] = b;
-            }
-        }
-        ctx.putImageData(img, 0, 0);
-    }
-
     function invalidate(it) {
         it.version++;
         it.out = null;
@@ -1597,15 +2520,25 @@
     }
 
     function getOut(it) {
+        if (originalView) originalView.style.display = 'none';
+        viewCanvas.style.display = 'block';
         if (!it.out) it.out = render(it);
         return it.out;
     }
 
     /* =========================================================
-       Cards (results grid)
+       Cards (results grid + input images grid)
        ========================================================= */
     function itemLabel(it) {
         return it.page ? `${it.baseName} — ${t('page')} ${it.page}/${it.pageCount}` : `${it.baseName} — ${t('image')}`;
+    }
+
+    function formatDisplay(it) {
+        const label = it.formatLabel || detectImageFormat(it.fileName, it.mimeType).label;
+        const ext = it.formatExt || detectImageFormat(it.fileName, it.mimeType).ext;
+        return ext && label.toLowerCase() !== ext.toLowerCase()
+            ? `${label} (.${ext})`
+            : (ext ? `${label} (.${ext})` : label);
     }
 
     function createCard(it) {
@@ -1613,6 +2546,8 @@
         card.className = 'card';
         card.innerHTML = `
             <div class="card-header"><span class="name"></span><span class="dims"></span></div>
+            <div class="card-kind"></div>
+            <div class="output-name"></div>
             <div class="preview-img-wrapper"><canvas></canvas></div>
             <div class="card-actions">
                 <button type="button" class="btn btn-ghost btn-sm" data-act="earlier"><span class="mirror">←</span></button>
@@ -1639,12 +2574,262 @@
         updateCardText(it);
     }
 
+    function createInputCard(it) {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.draggable = true;
+        card.addEventListener('dragstart', e => { dragCopyIntent = !!(e.ctrlKey || e.metaKey); card.classList.add('dragging'); e.dataTransfer.effectAllowed = dragCopyIntent ? 'copy' : 'move'; e.dataTransfer.setData('text/plain', String(it.id)); e.dataTransfer.setData('application/x-ibralab-copy', dragCopyIntent ? '1' : '0'); });
+        card.addEventListener('dragend', () => { card.classList.remove('dragging'); inputsGrid.querySelectorAll('.drop-target').forEach(x => x.classList.remove('drop-target')); setTimeout(() => { dragCopyIntent = false; }, 0); });
+        card.addEventListener('dragover', e => { e.preventDefault(); if (!card.classList.contains('dragging')) card.classList.add('drop-target'); });
+        card.addEventListener('dragleave', () => card.classList.remove('drop-target'));
+        card.addEventListener('drop', e => { e.preventDefault(); card.classList.remove('drop-target'); const from = items.find(x => String(x.id) === e.dataTransfer.getData('text/plain')); if (!from || from === it) return; if (dragCopyIntent || e.ctrlKey || e.metaKey || e.dataTransfer.getData('application/x-ibralab-copy') === '1' || e.dataTransfer.effectAllowed === 'copy') { const copies = duplicateItems([from], it); if (copies.length) { reorderCards(); commitHistoryState(); saveWorkspaceSoon(); } } else { const a = items.indexOf(from), b = items.indexOf(it); items.splice(a, 1); items.splice(b, 0, from); reorderCards(); commitHistoryState(); saveWorkspaceSoon(); } });
+        card.innerHTML = `
+            <label class="input-pick"><input class="input-pick-box" type="checkbox" aria-label="Select input"><span class="input-pick-label">${lang === 'ar' ? 'تحديد هذا المدخل' : 'Select this input'}</span></label>
+            <div class="card-header"><span class="name"></span><span class="dims"></span></div>
+            <div class="card-kind"></div>
+            <div class="preview-img-wrapper"><canvas></canvas></div>
+            <div class="card-actions source-card-actions">
+                <button type="button" class="btn btn-ghost btn-sm" data-act="earlier" title="Move earlier">↑</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-act="later" title="Move later">↓</button>
+                <button type="button" class="btn btn-sm" data-act="download" title="Download">⬇</button>
+                <button type="button" class="btn btn-danger btn-sm" data-act="remove" title="Remove">✕</button>
+            </div>`;
+        const pickBox = card.querySelector('.input-pick-box');
+        pickBox.checked = selectedInputIds.has(it.id);
+        pickBox.addEventListener('click', e => e.stopPropagation());
+        pickBox.addEventListener('change', () => {
+            if (pickBox.checked) selectedInputIds.add(it.id);
+            else selectedInputIds.delete(it.id);
+            multiSelectMode = true;
+            refreshInputSelectionUI();
+        });
+        card.addEventListener('click', e => {
+            const action = e.target.closest('button[data-act]');
+            if (action) {
+                e.stopPropagation();
+                const act = action.dataset.act;
+                if (act === 'earlier') moveItem(it, -1);
+                else if (act === 'later') moveItem(it, 1);
+                else if (act === 'download') downloadSingle(it);
+                else if (act === 'remove') removeItem(it);
+                return;
+            }
+            if (e.target.closest('.input-pick')) return;
+            if (multiSelectMode) {
+                const checked = !selectedInputIds.has(it.id);
+                if (checked) selectedInputIds.add(it.id); else selectedInputIds.delete(it.id);
+                refreshInputSelectionUI();
+                return;
+            }
+            select(it);
+            if (window.matchMedia('(max-width: 960px)').matches) workspace.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+        it.inputCard = card;
+        inputsGrid.appendChild(card);
+        updateInputCardText(it);
+    }
+
+    function updateInputCardText(it) {
+        if (!it.inputCard) return;
+        const idx = inputImages.indexOf(it) + 1;
+        const nameEl = it.inputCard.querySelector('.name');
+        const ext = cleanFileName(it.fileName).match(/\.([^.]+)$/)?.[0] || '';
+        const fullName = it.renameBaseName ? `${it.renameBaseName}${ext}` : cleanFileName(it.fileName);
+        nameEl.textContent = `#${idx} ${fullName}`;
+        nameEl.title = it.fileName;
+
+        const kindEl = it.inputCard.querySelector('.card-kind');
+        kindEl.textContent = it.archiveName
+            ? ((lang === 'ar' ? 'من أرشيف: ' : 'From archive: ') + it.archiveName)
+            : (lang === 'ar' ? 'ملف صورة مباشر' : 'Direct image file');
+
+        it.inputCard.classList.toggle('selected', it === cur);
+        it.inputCard.classList.toggle('multi-selected', selectedInputIds.has(it.id));
+        it.inputCard.setAttribute('aria-pressed', String(selectedInputIds.has(it.id)));
+        const pick = it.inputCard.querySelector('.input-pick-box');
+        if (pick) pick.checked = selectedInputIds.has(it.id);
+    }
+
+    function updateInputCard(it) {
+        if (!it.inputCard || !it.source) return;
+        const thumb = it.inputCard.querySelector('canvas');
+        const live = it === cur ? getOut(it) : render(it);
+        const s = Math.min(1, 360 / Math.max(live.width, live.height));
+        thumb.width = Math.max(1, Math.round(live.width * s));
+        thumb.height = Math.max(1, Math.round(live.height * s));
+        const tc = thumb.getContext('2d');
+        tc.clearRect(0, 0, thumb.width, thumb.height);
+        tc.imageSmoothingQuality = 'high';
+        tc.drawImage(live, 0, 0, thumb.width, thumb.height);
+        it.inputCard.querySelector('.dims').textContent = `${live.width}×${live.height}`;
+        updateInputCardText(it);
+    }
+
+    function refreshInputCards() {
+        inputImages.forEach((it, idx) => {
+            if (it.inputCard) {
+                inputsGrid.appendChild(it.inputCard);
+                updateInputCardText(it);
+            }
+        });
+        const countNode = $('inputs-count');
+        if (countNode) {
+            countNode.textContent = `${inputImages.length} ${lang === 'ar' ? 'صورة' : 'images'}`;
+        }
+        inputsSection.classList.toggle('show', inputImages.length > 0);
+        applyInputBrowserFilters();
+        refreshInputSelectionUI();
+    }
+
+    function refreshInputSelectionUI() {
+        selectedInputIds.forEach(id => { if (!inputImages.some(it => it.id === id)) selectedInputIds.delete(id); });
+        const toolbar = $('input-selection-toolbar');
+        toolbar.hidden = inputImages.length === 0;
+        const toggle = $('toggle-selection-mode');
+        toggle.textContent = multiSelectMode ? t('selectModeDone') : t('selectItems');
+        toggle.classList.toggle('selection-mode-active', multiSelectMode);
+        $('selection-count').textContent = t('selectedCount', { n: selectedInputIds.size });
+        document.querySelectorAll('[data-apply]').forEach(btn => {
+            const selected = selectedInputIds.size > 0;
+            btn.textContent = selected
+                ? t(btn.dataset.apply === 'everything' ? 'applySelectedSettings' : 'applySelected')
+                : t(btn.dataset.apply === 'everything' ? 'applyAllSettings' : 'applyAll');
+        });
+        $('select-all-inputs').disabled = !multiSelectMode || selectedInputIds.size === inputImages.length;
+        $('clear-input-selection').disabled = selectedInputIds.size === 0;
+        $('duplicate-inputs').disabled = selectedInputIds.size === 0 && !cur;
+        $('delete-selected-inputs').disabled = selectedInputIds.size === 0;
+        $('rename-inputs').disabled = selectedInputIds.size === 0 && !cur;
+        inputImages.forEach(it => {
+            if (!it.inputCard) return;
+            it.inputCard.classList.toggle('multi-selected', selectedInputIds.has(it.id));
+            it.inputCard.setAttribute('aria-pressed', String(selectedInputIds.has(it.id)));
+        });
+    }
+
+    $('toggle-selection-mode').addEventListener('click', () => {
+        multiSelectMode = !multiSelectMode;
+        if (!multiSelectMode) selectedInputIds.clear();
+        refreshInputSelectionUI();
+    });
+    $('select-all-inputs').addEventListener('click', () => {
+        if (!multiSelectMode) return;
+        inputImages.forEach(it => selectedInputIds.add(it.id));
+        refreshInputSelectionUI();
+    });
+    $('clear-input-selection').addEventListener('click', () => {
+        selectedInputIds.clear();
+        refreshInputSelectionUI();
+    });
+    function duplicateItems(sources, beforeItem = null) {
+        const unique = [...new Map(sources.filter(Boolean).map(it => [it.id, it])).values()];
+        if (!unique.length) return [];
+        const insertion = beforeItem ? items.indexOf(beforeItem) : -1;
+        let at = insertion >= 0 ? insertion : Math.max(0, ...unique.map(it => items.indexOf(it))) + 1;
+        const copies = [];
+        for (const original of unique) {
+            const sourceCopy = document.createElement('canvas');
+            sourceCopy.width = original.source.width; sourceCopy.height = original.source.height;
+            sourceCopy.getContext('2d').drawImage(original.source, 0, 0);
+            const copy = {
+                ...original, id: ++idCounter, seq: ++seqCounter, source: sourceCopy,
+                settings: clone(original.settings), autoRect: original.autoRect ? clone(original.autoRect) : null,
+                version: 0, out: null, est: null, card: null, inputCard: null
+            };
+            items.splice(at++, 0, copy);
+            const inputAt = inputImages.indexOf(original);
+            inputImages.splice(inputAt >= 0 ? inputAt + 1 : inputImages.length, 0, copy);
+            createCard(copy); updateCard(copy); createInputCard(copy); updateInputCard(copy);
+            copies.push(copy);
+        }
+        if (copies.length === 1) select(copies[0]);
+        refreshInputCards(); refreshSummary();
+        return copies;
+    }
+    $('duplicate-inputs').addEventListener('click', () => {
+        const chosen = selectedInputIds.size
+            ? inputImages.filter(it => selectedInputIds.has(it.id))
+            : (cur ? [cur] : []);
+        const copies = duplicateItems(chosen);
+        if (copies.length) { selectedInputIds.clear(); multiSelectMode = false; refreshInputSelectionUI(); reorderCards(); commitHistoryState(); saveWorkspaceSoon(); }
+    });
+    $('delete-selected-inputs').addEventListener('click', () => {
+        const chosen = items.filter(it => selectedInputIds.has(it.id));
+        if (!chosen.length) return;
+        for (const it of chosen) {
+            if (!items.includes(it)) continue;
+            removeItem(it);
+            if (!items.length) break;
+        }
+        selectedInputIds.clear();
+        multiSelectMode = false;
+        if (items.length) { refreshInputCards(); refreshSummary(); saveWorkspaceSoon(); }
+    });
+    $('rename-inputs').addEventListener('click', () => {
+        const targets = selectedInputIds.size
+            ? inputImages.filter(it => selectedInputIds.has(it.id))
+            : (cur ? [cur] : []);
+        if (!targets.length) return;
+        const many = targets.length > 1;
+        const initial = many ? '{name}_{n}' : (targets[0].renameBaseName || targets[0].baseName);
+        const promptText = many
+            ? (lang === 'ar' ? 'اكتب قالب الاسم الجديد. الرموز: {name} للاسم الحالي، {n} للتسلسل، {page} لرقم الصفحة.' : 'Enter a name pattern. Tokens: {name} current name, {n} sequence, {page} page number.')
+            : (lang === 'ar' ? 'اكتب الاسم الجديد بدون الامتداد:' : 'Enter the new name without the extension:');
+        const pattern = window.prompt(promptText, initial);
+        if (pattern === null || !pattern.trim()) return;
+        const clean = value => sanitize(value).replace(/\.[^.]+$/, '');
+        targets.forEach((it, idx) => {
+            const oldBase = it.renameBaseName || it.baseName;
+            const raw = many
+                ? pattern.replace(/\{name\}/g, oldBase).replace(/\{n\}/g, String(idx + 1)).replace(/\{page\}/g, String(it.page || 1))
+                : pattern;
+            const nextName = clean(raw);
+            if (!nextName) return;
+            it.baseName = nextName;
+            it.renameBaseName = nextName;
+            it.outputBaseName = '';
+            updateCardText(it);
+            updateInputCardText(it);
+        });
+        applyInputBrowserFilters();
+        refreshSummary();
+        commitHistoryState();
+        saveWorkspaceSoon();
+    });
+
+    // Source browser controls: grid, list, compact, live search and stable sorting.
+    let inputViewMode = 'grid';
+    function applyInputBrowserFilters() {
+        const q = ($('input-search')?.value || '').trim().toLocaleLowerCase();
+        const sort = $('input-sort')?.value || 'original';
+        const ordered = [...inputImages];
+        if (sort === 'name') ordered.sort((a,b) => (a.renameBaseName || cleanFileName(a.fileName)).localeCompare(b.renameBaseName || cleanFileName(b.fileName), undefined, {numeric:true,sensitivity:'base'}));
+        if (sort === 'largest') ordered.sort((a,b) => ((b.source?.width||0)*(b.source?.height||0))-((a.source?.width||0)*(a.source?.height||0)));
+        ordered.forEach(it => {
+            if (!it.inputCard) return;
+            const match = (it.renameBaseName || cleanFileName(it.fileName)).toLocaleLowerCase().includes(q) || cleanFileName(it.fileName).toLocaleLowerCase().includes(q) || String(it.page||'').includes(q);
+            it.inputCard.hidden = !match;
+            inputsGrid.appendChild(it.inputCard);
+        });
+        inputsGrid.classList.remove('view-list','view-compact');
+        if (inputViewMode !== 'grid') inputsGrid.classList.add(`view-${inputViewMode}`);
+        const empty = $('source-empty-state');
+        if (empty) empty.classList.toggle('visible', inputImages.length === 0 || !ordered.some(it => it.inputCard && !it.inputCard.hidden));
+        document.querySelectorAll('[data-input-view]').forEach(b => b.classList.toggle('active', b.dataset.inputView === inputViewMode));
+    }
+    document.querySelectorAll('[data-input-view]').forEach(b => b.addEventListener('click', () => { inputViewMode = b.dataset.inputView; applyInputBrowserFilters(); }));
+    $('input-search')?.addEventListener('input', applyInputBrowserFilters);
+    $('input-sort')?.addEventListener('change', applyInputBrowserFilters);
+
     function updateCardText(it) {
         if (!it.card) return;
         const idx = items.indexOf(it) + 1;
         const name = it.card.querySelector('.name');
         name.textContent = `#${idx} ${itemLabel(it)}`;
-        name.title = it.fileName;
+        name.title = it.renameBaseName ? `${it.renameBaseName} · ${it.fileName}` : it.fileName;
+        const kind = it.card.querySelector('.card-kind');
+        const kindLabel = it.page ? (lang === 'ar' ? 'مستند PDF · صفحة' : 'PDF document · page') : (lang === 'ar' ? 'صورة' : 'Image');
+        kind.textContent = `${it.archiveName ? (lang === 'ar' ? 'من أرشيف: ' : 'From archive: ') + it.archiveName + ' · ' : ''}${kindLabel}`;
         const btns = it.card.querySelectorAll('button[data-act]');
         const titles = { earlier: 'moveEarlier', later: 'moveLater', download: 'downloadOne', remove: 'remove' };
         btns.forEach(b => { b.title = t(titles[b.dataset.act]); b.setAttribute('aria-label', b.title); });
@@ -1665,8 +2850,10 @@
     }
 
     function reorderCards() {
-        items.forEach(it => resultsGrid.appendChild(it.card));
+        inputImages = [...items];
+        items.forEach(it => { if (it.card) resultsGrid.appendChild(it.card); if (it.inputCard) inputsGrid.appendChild(it.inputCard); });
         items.forEach(updateCardText);
+        refreshInputCards();
         refreshNav();
         scheduleEstimate();
     }
@@ -1676,14 +2863,26 @@
         if (j < 0 || j >= items.length) return;
         [items[i], items[j]] = [items[j], items[i]];
         reorderCards();
+        commitHistoryState();
     }
 
     function removeItem(it) {
         const i = items.indexOf(it);
         if (i < 0) return;
         items.splice(i, 1);
-        it.card.remove();
-        it.source.width = it.source.height = 0;
+        if (it.card) it.card.remove();
+        if (it.inputCard) it.inputCard.remove();
+        // Keep the deleted item's backing stores intact while it is reachable by Undo.
+        // They become collectible when the history entry is discarded; clearing them here
+        // would make Undo restore a broken item with a null source.
+        it.est = null;
+
+        const inpIdx = inputImages.indexOf(it);
+        if (inpIdx >= 0) {
+            inputImages.splice(inpIdx, 1);
+            refreshInputCards();
+        }
+
         if (cur === it) {
             cur = null;
             if (items.length) select(items[Math.min(i, items.length - 1)]);
@@ -1691,6 +2890,7 @@
         if (!items.length) return resetAll();
         reorderCards();
         refreshSummary();
+        commitHistoryState();
     }
 
     $('sort-select').addEventListener('change', e => {
@@ -1702,15 +2902,17 @@
         else if (v === 'nameDesc') items.sort((a, b) => coll.compare(key(b), key(a)));
         else if (v === 'reverse') items.reverse();
         reorderCards();
+        commitHistoryState();
     });
 
     /* =========================================================
        Selection & navigation
        ========================================================= */
     function select(it) {
-        if (cur && cur !== it) cur.out = null; // free memory of previous output
+        if (cur && cur !== it) cur.out = null;
         cur = it;
         items.forEach(x => x.card && x.card.classList.toggle('selected', x === cur));
+        inputImages.forEach(x => x.inputCard && x.inputCard.classList.toggle('selected', x === cur));
         refreshNav();
         syncTools();
         zoom = 1;
@@ -1763,20 +2965,31 @@
     let rafPending = false;
 
     function renderViewer(force) {
-        if (!cur) return;
-        const key = mode === 'crop' ? `crop:${cur.id}` : `prev:${cur.id}:${cur.version}`;
-        if (force || key !== viewKey) {
-            const srcC = mode === 'crop' ? cur.source : getOut(cur);
-            viewCanvas.width = srcC.width;
-            viewCanvas.height = srcC.height;
-            viewCanvas.getContext('2d').drawImage(srcC, 0, 0);
-            viewKey = key;
-        }
-        stage.classList.toggle('cropping', mode === 'crop');
-        applyZoom();
-        updateCropBox();
-        updateViewInfo();
+    if (!cur) return;
+
+    const outCanvas = mode === 'crop' ? cur.source : getOut(cur);
+    const key = mode === 'crop'
+        ? `crop:${cur.id}:${cur.version}`
+        : `prev:${cur.id}:${cur.version}`;
+
+    if (force || key !== viewKey) {
+        viewCanvas.width = outCanvas.width;
+        viewCanvas.height = outCanvas.height;
+        viewCanvas.style.display = 'block';
+        if (originalView) originalView.style.display = 'none';
+
+        const ctx = viewCanvas.getContext('2d');
+        ctx.clearRect(0, 0, viewCanvas.width, viewCanvas.height);
+        ctx.drawImage(outCanvas, 0, 0);
+        viewKey = key;
     }
+
+    stage.classList.remove('original-mode');
+    stage.classList.toggle('cropping', mode === 'crop');
+    applyZoom();
+    updateCropBox();
+    updateViewInfo();
+}
 
     function scheduleViewer() {
         if (rafPending) return;
@@ -1938,17 +3151,20 @@
     const endDrag = () => {
         if (!drag) return;
         drag = null;
+        viewKey = '';
         syncTools();
         refreshAfterChange([cur]);
     };
     stage.addEventListener('pointerup', endDrag);
     stage.addEventListener('pointercancel', endDrag);
-
     /* =========================================================
        Tools panel
        ========================================================= */
     function renderRatioChips() {
         const box = $('ratio-chips');
+        // The crop UI now exposes only three explicit actions and no longer
+        // contains the legacy ratio-chip container.
+        if (!box) return;
         box.innerHTML = '';
         RATIOS.forEach(r => {
             const b = document.createElement('button');
@@ -1960,14 +3176,6 @@
         });
         syncTools();
     }
-
-    $('ratio-chips').addEventListener('click', e => {
-        const b = e.target.closest('button[data-ratio]');
-        if (!b || !cur) return;
-        setRatio(cur, b.dataset.ratio);
-        if (b.dataset.ratio !== 'auto' && b.dataset.ratio !== 'free' && mode !== 'crop') setMode('crop');
-        change();
-    });
 
     function setRatio(it, id) {
         const s = it.settings;
@@ -1981,6 +3189,7 @@
     }
 
     $('crop-auto').addEventListener('click', () => { if (!cur) return; setRatio(cur, 'auto'); change(); });
+    $('crop-free').addEventListener('click', () => { if (!cur) return; setRatio(cur, 'free'); change(); });
     $('crop-full').addEventListener('click', () => {
         if (!cur) return;
         cur.settings.ratio = 'free';
@@ -1992,7 +3201,6 @@
     function rotateBy(it, deg) {
         const s = it.settings;
         s.rot = (((s.rot + deg) % 360) + 360) % 360;
-        // keep fixed-ratio crops consistent with the new output orientation
         if (s.crop && lockedRatio(it)) s.crop = fitRatio(s.crop, lockedRatio(it), it.source.width, it.source.height);
         invalidate(it);
     }
@@ -2011,19 +3219,47 @@
     });
     $('tilt').addEventListener('change', () => change());
     $('tilt-reset').addEventListener('click', () => { if (!cur) return; cur.settings.tilt = 0; invalidate(cur); change(); });
-
-    bindSegmented('orient-toggle', v => { cur.settings.orient = v; invalidate(cur); change(); });
-    bindSegmented('filter-toggle', v => { cur.settings.filter = v; invalidate(cur); change(); });
-    bindSegmented('resize-mode', v => {
-        const rs = cur.settings.resize;
-        rs.mode = v;
-        if (v === 'px' && !(rs.w > 0)) {
-            const g = geom(cur);
-            rs.w = g.W; rs.h = g.H;
-        }
+    $('vertical-perspective').addEventListener('input', e => {
+        if (!cur) return;
+        cur.settings.verticalPerspective = parseFloat(e.target.value);
+        $('vertical-perspective-val').textContent = cur.settings.verticalPerspective + '%';
+        invalidate(cur);
+        change({ live: true });
+    });
+    $('vertical-perspective').addEventListener('change', () => change());
+    $('vertical-perspective-reset').addEventListener('click', () => { if (!cur) return; cur.settings.verticalPerspective = 0; $('vertical-perspective').value = 0; $('vertical-perspective-val').textContent = '0%'; invalidate(cur); change(); });
+    $('keystone-correction').addEventListener('input', e => {
+        if (!cur) return;
+        cur.settings.keystone = parseFloat(e.target.value);
+        $('keystone-correction-val').textContent = cur.settings.keystone + '%';
+        invalidate(cur);
+        change({ live: true });
+    });
+    $('keystone-correction').addEventListener('change', () => change());
+    $('keystone-correction-reset').addEventListener('click', () => { if (!cur) return; cur.settings.keystone = 0; $('keystone-correction').value = 0; $('keystone-correction-val').textContent = '0%'; invalidate(cur); change(); });
+    $('fit-scale').addEventListener('input', e => {
+        if (!cur) return;
+        cur.settings.fitScale = parseInt(e.target.value, 10);
+        $('fit-scale-val').textContent = cur.settings.fitScale + '%';
+        invalidate(cur);
+        change({ live: true });
+    });
+    $('fit-scale').addEventListener('change', () => change());
+    $('fit-scale-reset').addEventListener('click', () => {
+        if (!cur) return;
+        cur.settings.fitScale = 100;
+        $('fit-scale').value = 100;
+        $('fit-scale-val').textContent = '100%';
         invalidate(cur);
         change();
     });
+
+    function ensurePixelResize(it) {
+        const rs = it.settings.resize;
+        rs.mode = 'px';
+        if (!(rs.w > 0) || !(rs.h > 0)) { const g = geom(it); rs.w = g.W; rs.h = g.H; }
+        return rs;
+    }
 
     function bindSegmented(id, fn) {
         $(id).addEventListener('click', e => {
@@ -2034,7 +3270,7 @@
 
     $('rs-w').addEventListener('input', e => {
         if (!cur) return;
-        const rs = cur.settings.resize;
+        const rs = ensurePixelResize(cur);
         rs.w = Math.min(10000, parseInt(e.target.value, 10) || 0);
         if (rs.lock && rs.w > 0) {
             const g = geom(cur);
@@ -2046,7 +3282,7 @@
     });
     $('rs-h').addEventListener('input', e => {
         if (!cur) return;
-        const rs = cur.settings.resize;
+        const rs = ensurePixelResize(cur);
         rs.h = Math.min(10000, parseInt(e.target.value, 10) || 0);
         if (rs.lock && rs.h > 0) {
             const g = geom(cur);
@@ -2056,47 +3292,15 @@
         invalidate(cur);
         change({ live: true, skipSync: true });
     });
-    ['rs-w', 'rs-h', 'rs-pct'].forEach(id => $(id).addEventListener('change', () => change()));
+    ['rs-w', 'rs-h'].forEach(id => $(id).addEventListener('change', () => change()));
     $('rs-lock').addEventListener('change', e => {
         if (!cur) return;
-        const rs = cur.settings.resize;
+        const rs = ensurePixelResize(cur);
         rs.lock = e.target.checked;
         if (rs.lock && rs.w > 0) { const g = geom(cur); rs.h = Math.round(rs.w * g.H / g.W); }
         invalidate(cur);
         change();
     });
-    $('pct-chips').addEventListener('click', e => {
-        const b = e.target.closest('button[data-pct]');
-        if (!b || !cur) return;
-        cur.settings.resize.pct = parseInt(b.dataset.pct, 10);
-        invalidate(cur);
-        change();
-    });
-    $('rs-pct').addEventListener('input', e => {
-        if (!cur) return;
-        cur.settings.resize.pct = clamp(parseInt(e.target.value, 10) || 100, 1, 400);
-        invalidate(cur);
-        change({ live: true, skipSync: true });
-    });
-
-    ['brightness', 'contrast', 'sharpness'].forEach(k => {
-        const el = $('adj-' + k);
-        el.addEventListener('input', () => {
-            if (!cur) return;
-            cur.settings[k] = parseInt(el.value, 10);
-            $('adj-' + k + '-val').textContent = el.value;
-            invalidate(cur);
-            change({ live: true });
-        });
-        el.addEventListener('change', () => change());
-    });
-    $('adj-reset').addEventListener('click', () => {
-        if (!cur) return;
-        Object.assign(cur.settings, { filter: 'none', brightness: 0, contrast: 0, sharpness: 0 });
-        invalidate(cur);
-        change();
-    });
-
     $('item-reset').addEventListener('click', () => {
         if (!cur) return;
         cur.settings = defaultSettings();
@@ -2109,34 +3313,35 @@
         if (!cur || items.length < 2) return;
         const what = btn.dataset.apply;
         const s = cur.settings;
-        const groups = what === 'everything' ? ['crop', 'transform', 'resize', 'enhance'] : [what];
-        const others = items.filter(it => it !== cur);
+        const groups = what === 'everything' ? ['crop', 'transform', 'resize'] : [what];
+        const hasExplicitSelection = selectedInputIds.size > 0;
+        const targetPool = hasExplicitSelection
+            ? items.filter(it => selectedInputIds.has(it.id))
+            : items;
+        const others = targetPool.filter(it => it !== cur);
         others.forEach(it => {
             const d = it.settings;
             if (groups.includes('transform')) {
-                Object.assign(d, { rot: s.rot, flipH: s.flipH, flipV: s.flipV, tilt: s.tilt, orient: s.orient });
+                Object.assign(d, { rot: s.rot, flipH: s.flipH, flipV: s.flipV, tilt: s.tilt, verticalPerspective: s.verticalPerspective ?? s.tiltVertical ?? 0, keystone: s.keystone || 0, fitScale: s.fitScale ?? 100 });
             }
             if (groups.includes('crop')) {
                 d.ratio = s.ratio;
                 if (s.ratio === 'auto') d.crop = null;
                 else if (s.ratio === 'free') {
-                    // copy freeform crop proportionally to each page size
                     const r = effCrop(cur), W = cur.source.width, H = cur.source.height;
                     const w2 = it.source.width, h2 = it.source.height;
                     d.crop = { x: Math.round(r.x / W * w2), y: Math.round(r.y / H * h2), w: Math.round(r.w / W * w2), h: Math.round(r.h / H * h2) };
                 } else {
-                    // fit the preset ratio inside each item's own detected document area
                     d.crop = fitRatio(it.autoRect, lockedRatio(it), it.source.width, it.source.height);
                 }
             }
             if (groups.includes('resize')) d.resize = clone(s.resize);
-            if (groups.includes('enhance')) {
-                Object.assign(d, { filter: s.filter, brightness: s.brightness, contrast: s.contrast, sharpness: s.sharpness });
-            }
             invalidate(it);
         });
+        commitHistoryState();
+        saveWorkspaceSoon();
         refreshAfterChange(others);
-        toast('✓ ' + t('applyAll') + ` (${items.length})`, 1800);
+        toast('✓ ' + (hasExplicitSelection ? (lang === 'ar' ? 'طُبقت إعدادات العنصر الحالي على المحددين' : 'Current item settings applied to selected items') : (lang === 'ar' ? 'طُبقت إعدادات العنصر الحالي على بقية العناصر' : 'Current item settings applied to other items')) + ` (${others.length})`, 2600);
     }));
 
     /* ---------- change propagation ---------- */
@@ -2144,6 +3349,8 @@
 
     function change(opts = {}) {
         if (!cur) return;
+        scheduleHistoryCommit();
+        saveWorkspaceSoon();
         if (!opts.skipSync) syncTools();
         scheduleViewer();
         if (opts.live) {
@@ -2155,15 +3362,14 @@
     let refreshToken = 0;
     async function refreshAfterChange(list) {
         const token = ++refreshToken;
-        if (list.includes(cur)) { updateCard(cur); scheduleViewer(); }
+        if (list.includes(cur)) { updateCard(cur); updateInputCard(cur); scheduleViewer(); }
         scheduleEstimate();
         for (const it of list) {
             if (it === cur) continue;
-            if (token !== refreshToken && list.length > 1) {
-                // a newer refresh started; it will handle remaining cards only if included — continue anyway
-            }
+            if (token !== refreshToken && list.length > 1) {}
             if (!items.includes(it)) continue;
             updateCard(it);
+            updateInputCard(it);
             await yieldUI();
         }
     }
@@ -2175,25 +3381,23 @@
     function syncTools() {
         if (!cur) return;
         const s = cur.settings;
-        $('ratio-chips').querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.ratio === s.ratio));
+        $('ratio-chips')?.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.ratio === s.ratio));
         $('tilt').value = s.tilt;
         $('tilt-val').textContent = s.tilt + '°';
-        setActive('orient-toggle', s.orient);
-        setActive('filter-toggle', s.filter);
-        setActive('resize-mode', s.resize.mode);
-        $('resize-px').style.display = s.resize.mode === 'px' ? 'flex' : 'none';
-        $('resize-pct').style.display = s.resize.mode === 'pct' ? 'flex' : 'none';
+        $('vertical-perspective').value = s.verticalPerspective ?? s.tiltVertical ?? 0;
+        $('vertical-perspective-val').textContent = (s.verticalPerspective ?? s.tiltVertical ?? 0) + '%';
+        $('keystone-correction').value = s.keystone || 0;
+        $('keystone-correction-val').textContent = (s.keystone || 0) + '%';
+        $('fit-scale').value = s.fitScale ?? 100;
+        $('fit-scale-val').textContent = (s.fitScale ?? 100) + '%';
+        ensurePixelResize(cur);
+        $('resize-px').style.display = 'flex';
         const g = geom(cur);
         const td = targetDims(cur, g);
         $('rs-w').value = s.resize.mode === 'px' ? (s.resize.w || td.w) : td.w;
         $('rs-h').value = s.resize.mode === 'px' ? td.h : td.h;
         $('rs-lock').checked = s.resize.lock;
-        $('rs-pct').value = s.resize.pct;
-        $('pct-chips').querySelectorAll('.chip').forEach(c => c.classList.toggle('active', parseInt(c.dataset.pct, 10) === s.resize.pct));
-        ['brightness', 'contrast', 'sharpness'].forEach(k => {
-            $('adj-' + k).value = s[k];
-            $('adj-' + k + '-val').textContent = s[k];
-        });
+
         $('flip-h').classList.toggle('btn-blue', s.flipH);
         $('flip-v').classList.toggle('btn-blue', s.flipV);
         $('flip-h').classList.toggle('btn-ghost', !s.flipH);
@@ -2209,30 +3413,33 @@
     const expPack = $('exp-pack');
     const expQuality = $('exp-quality');
     const expPattern = $('exp-pattern');
+    const expNameMode = $('exp-name-mode');
     const expArchive = $('exp-archive');
 
-    // restore export preferences
     try {
         const saved = JSON.parse(localStorage.getItem('passport-export') || '{}');
         if (saved.format) expFormat.value = saved.format;
         if (saved.pack) expPack.value = saved.pack;
-        if (saved.quality) expQuality.value = saved.quality;
+        if (saved.quality && Number(saved.quality) >= 85) expQuality.value = saved.quality;
         if (saved.pattern) expPattern.value = saved.pattern;
+        if (saved.nameMode && expNameMode) expNameMode.value = saved.nameMode;
         if (saved.archive) expArchive.value = saved.archive;
     } catch (e) { /* ignore */ }
 
     function saveExportPrefs() {
         localStorage.setItem('passport-export', JSON.stringify({
             format: expFormat.value, pack: expPack.value, quality: expQuality.value,
-            pattern: expPattern.value, archive: expArchive.value
+            pattern: expPattern.value, nameMode: expNameMode?.value || 'keep', archive: expArchive.value
         }));
     }
 
-    [expFormat, expPack, expQuality, expPattern, expArchive].forEach(el => el.addEventListener('input', () => {
+    [expFormat, expPack, expQuality, expPattern, expNameMode, expArchive].filter(Boolean).forEach(el => el.addEventListener('input', () => {
+        if (el === expNameMode && expPattern) expPattern.disabled = expNameMode.value === 'keep';
         saveExportPrefs();
         refreshExportUI();
-        if (el === expFormat || el === expPack || el === expQuality) scheduleEstimate();
+        scheduleEstimate();
     }));
+    if (expNameMode && expPattern) expPattern.disabled = expNameMode.value === 'keep';
     [expFormat, expPack].forEach(el => el.addEventListener('change', () => { refreshExportUI(); scheduleEstimate(); }));
 
     const MIME = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' };
@@ -2240,7 +3447,7 @@
 
     function encodeSpec() {
         const fmt = expFormat.value, q = parseInt(expQuality.value, 10) / 100;
-        if (expPack.value === 'pdf') return { mime: fmt === 'png' ? 'image/png' : 'image/jpeg', q };
+        if ((expPack.value === 'pdf' || expPack.value === 'pdf-pages')) return { mime: fmt === 'png' ? 'image/png' : 'image/jpeg', q };
         return { mime: MIME[fmt], q };
     }
 
@@ -2252,26 +3459,33 @@
         $('exp-quality-val').textContent = expQuality.value + '%';
         const lossless = expFormat.value === 'png';
         expQuality.disabled = lossless && expPack.value !== 'pdf';
-        $('quality-hint').textContent = (expPack.value === 'pdf' && expFormat.value === 'webp')
-            ? t('pdfWebpNote')
-            : (lossless ? t('qualityPng') : t('qualityLossy'));
-        $('download-all-label').textContent = expPack.value === 'pdf' ? t('downloadPdf') : t('downloadZip');
+        $('quality-hint').textContent = lossless ? t('qualityPng') : t('qualityLossy');
+        const scope = $('batch-scope')?.value || 'current';
+        const scopeLabel = scope === 'selected' ? (lang === 'ar' ? 'المحدد' : 'selected') : scope === 'all' ? (lang === 'ar' ? 'الكل' : 'all') : (lang === 'ar' ? 'الحالي' : 'current');
+        $('download-all-label').textContent = 'تحميل الكل إلى Downloads' + ' · ' + scopeLabel;
     }
 
     const sanitize = s => s.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 150);
 
     function outputName(it, i) {
-        const pad = String(i + 1).padStart(String(items.length).length < 2 ? 2 : String(items.length).length, '0');
+        // One canonical naming path: the export pattern controls every output.
+        // Input renaming changes {name}; it never silently overrides this pattern.
+        const pad = String(i + 1);
+        if (expNameMode?.value === 'keep') return sanitize(it.baseName || baseName(it.fileName)) || `file_${pad}`;
         const pattern = expPattern.value.trim() || '{name}_{n}';
-        const name = pattern
-            .replace(/\{name\}/g, it.baseName)
-            .replace(/\{n\}/g, pad)
-            .replace(/\{page\}/g, it.page ? String(it.page) : '1');
-        return sanitize(name) || `passport_${pad}`;
+        const now = new Date();
+        const tokens = {
+            name: it.baseName, n: pad, page: it.page ? String(it.page) : '1',
+            ext: expFormat.value === 'jpeg' ? 'jpg' : expFormat.value,
+            type: it.sourceKind || 'image', date: now.toISOString().slice(0,10),
+            time: now.toTimeString().slice(0,8).replace(/:/g,'-')
+        };
+        const name = pattern.replace(/\{(name|n|page|ext|type|date|time)\}/g, (_, key) => tokens[key]);
+        return sanitize(name) || `file_${pad}`;
     }
 
     function archiveName() {
-        return sanitize(expArchive.value) || 'passports_extracted';
+        return sanitize(expArchive.value) || 'processed_files';
     }
 
     let estTimer = null, estToken = 0;
@@ -2303,7 +3517,7 @@
                 await yieldUI();
             }
             if (token !== estToken) return;
-            if (expPack.value === 'pdf') total = Math.round(total * 1.02 + 4096);
+            if ((expPack.value === 'pdf' || expPack.value === 'pdf-pages')) total = Math.round(total * 1.02 + 4096);
             $('estimate').textContent = t('estimate', { cur: fmtBytes(curSize), total: fmtBytes(total) });
         } catch (e) {
             if (token === estToken) $('estimate').textContent = '';
@@ -2321,24 +3535,64 @@
     }
 
     async function downloadSingle(it) {
-        const i = items.indexOf(it);
-        const mime = MIME[expFormat.value];
-        const q = parseInt(expQuality.value, 10) / 100;
-        const blob = await toBlob(it === cur ? getOut(it) : render(it), mime, q);
-        if (blob.type !== mime) toast(t('webpFallback'));
-        triggerDownload(blob, `${outputName(it, i)}.${EXT[blob.type] || 'png'}`);
+        try {
+            const i = items.indexOf(it);
+            const mime = MIME[expFormat.value];
+            const q = parseInt(expQuality.value, 10) / 100;
+            const blob = await toBlob(it === cur ? getOut(it) : render(it), mime, q);
+            if (blob.type !== mime) toast(t('webpFallback'));
+            triggerDownload(blob, `${outputName(it, i)}.${EXT[blob.type] || 'png'}`);
+        } catch (e) {
+            console.error('IbraLab single export:', e);
+            toast(e.message || (lang === 'ar' ? 'تعذر تنزيل العنصر' : 'Could not download the item'), 5000);
+        }
     }
 
+    function getBatchTargets() {
+        const scope = $('batch-scope')?.value || 'current';
+        if (scope === 'selected') return items.filter(it => selectedInputIds.has(it.id));
+        if (scope === 'all') return [...items];
+        return cur ? [cur] : [];
+    }
+    $('batch-scope')?.addEventListener('change', () => {
+        refreshExportUI();
+        const scope = $('batch-scope').value;
+        if (scope === 'selected' && !selectedInputIds.size) {
+            $('batch-scope').value = cur ? 'current' : 'all';
+            toast(lang === 'ar' ? 'حدد ملفاً واحداً على الأقل أولاً' : 'Select at least one item first');
+        }
+    });
     $('download-current').addEventListener('click', () => { if (cur && !job) downloadSingle(cur); });
+    $('quick-rotate')?.addEventListener('click', () => { if (cur && !job) { rotateBy(cur, 90); change(); } });
+    $('quick-delete')?.addEventListener('click', () => { if (cur && !job) removeItem(cur); });
 
     $('download-all-zip').addEventListener('click', async () => {
         if (!items.length || job) return;
+        const list = getBatchTargets();
+        if (!list.length) { toast(lang === 'ar' ? 'لا توجد ملفات للتصدير ضمن النطاق المختار' : 'No files to export in this scope'); return; }
         const myJob = startJob();
-        const list = [...items];
         const n = list.length;
         const q = parseInt(expQuality.value, 10) / 100;
         try {
-            if (expPack.value === 'pdf') {
+            if (expPack.value === 'pdf-pages') {
+                if (!window.jspdf) throw new Error('jsPDF');
+                const { jsPDF } = window.jspdf;
+                for (let i = 0; i < n; i++) {
+                    if (myJob.cancelled) throw CANCEL;
+                    const it = list[i];
+                    setProgress(t('exporting', { i: i + 1, n }), i / n);
+                    const c = it === cur ? getOut(it) : render(it);
+                    const imgType = expFormat.value === 'png' ? 'PNG' : 'JPEG';
+                    const mime = imgType === 'PNG' ? 'image/png' : 'image/jpeg';
+                    const bytes = new Uint8Array(await (await toBlob(c, mime, q)).arrayBuffer());
+                    const wPt = c.width / 2, hPt = c.height / 2;
+                    const doc = new jsPDF({ orientation: wPt > hPt ? 'l' : 'p', unit: 'pt', format: [wPt, hPt], compress: true });
+                    doc.addImage(bytes, imgType, 0, 0, wPt, hPt, undefined, 'NONE');
+                    triggerDownload(doc.output('blob'), outputName(it, i) + '.pdf');
+                    await yieldUI();
+                }
+                toast(t('done', { n }));
+            } else if (expPack.value === 'pdf') {
                 if (!window.jspdf) throw new Error('jsPDF');
                 const { jsPDF } = window.jspdf;
                 const imgType = expFormat.value === 'png' ? 'PNG' : 'JPEG';
@@ -2348,16 +3602,12 @@
                     if (myJob.cancelled) throw CANCEL;
                     setProgress(t('exporting', { i: i + 1, n }), i / n);
                     const c = list[i] === cur ? getOut(list[i]) : render(list[i]);
-                    const encoded = await toBlob(c, mime, q);
-                    if (myJob.cancelled) throw CANCEL;
-                    const bytes = new Uint8Array(await encoded.arrayBuffer());
-                    if (myJob.cancelled) throw CANCEL;
-                    // pages are rendered at 2x (≈144 DPI) → px / 2 = points at original physical size
+                    const bytes = new Uint8Array(await (await toBlob(c, mime, q)).arrayBuffer());
                     const wPt = c.width / 2, hPt = c.height / 2;
                     const orientation = wPt > hPt ? 'l' : 'p';
                     if (!doc) doc = new jsPDF({ orientation, unit: 'pt', format: [wPt, hPt], compress: true });
                     else doc.addPage([wPt, hPt], orientation);
-                    doc.addImage(bytes, imgType, 0, 0, wPt, hPt, undefined, 'FAST');
+                    doc.addImage(bytes, imgType, 0, 0, wPt, hPt, undefined, 'NONE');
                     await yieldUI();
                 }
                 if (myJob.cancelled) throw CANCEL;
@@ -2374,7 +3624,6 @@
                     setProgress(t('exporting', { i: i + 1, n }), (i / n) * 0.8);
                     const it = list[i];
                     const blob = await toBlob(it === cur ? getOut(it) : render(it), mime, q);
-                    if (myJob.cancelled) throw CANCEL;
                     if (blob.type !== mime) fellBack = true;
                     const ext = EXT[blob.type] || 'png';
                     let name = outputName(it, i), file = `${name}.${ext}`, k = 2;
@@ -2383,15 +3632,8 @@
                     zip.file(file, blob);
                     await yieldUI();
                 }
-                // JSZip's promise API does not expose a supported abort method.
-                // Keep cancellation responsive between stages and suppress stale progress;
-                // the completed archive is discarded when the user has cancelled.
-                const content = await zip.generateAsync({
-                    type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 3 }
-                }, meta => {
-                    if (!myJob.cancelled) {
-                        setProgress(t('zipping', { p: Math.round(meta.percent) }), 0.8 + meta.percent / 500);
-                    }
+                const content = await zip.generateAsync({ type: 'blob', compression: 'STORE' }, meta => {
+                    setProgress(t('zipping', { p: Math.round(meta.percent) }), 0.8 + meta.percent / 500);
                 });
                 if (myJob.cancelled) throw CANCEL;
                 if (fellBack) toast(t('webpFallback'));
@@ -2402,7 +3644,7 @@
             if (err === CANCEL) toast(t('cancelled'));
             else { console.error(err); toast(String(err.message || err), 5000); }
         } finally {
-            if (job === myJob) endJob();
+            endJob();
         }
     });
 
@@ -2410,22 +3652,27 @@
        Reset & text refresh
        ========================================================= */
     function resetAll() {
-        const cancelledJob = job;
-        if (cancelledJob) cancelledJob.cancelled = true;
-        // Detach the active job immediately so the user can start a fresh batch.
-        // Old async continuations are guarded by their job identity and cancelled flag.
-        job = null;
-        estToken++;
-        clearTimeout(estTimer);
-        progressContainer.style.display = 'none';
-        progressFill.style.width = '0%';
-        setBusy(false);
+        clearTimeout(historyTimer); undoStack.length = 0; historyBaseline = null; updateUndoButton();
+        selectedInputIds.clear(); multiSelectMode = false;
+        if (job) job.cancelled = true;
+        items.forEach(it => {
+            try { if (it.source) it.source.width = it.source.height = 0; } catch (_) {}
+            try { if (it.out) it.out.width = it.out.height = 0; } catch (_) {}
+            try { if (it.originalUrl) URL.revokeObjectURL(it.originalUrl); } catch (_) {}
+        });
         items = [];
+        inputImages = [];
+        selectedInputIds.clear();
+        multiSelectMode = false;
         cur = null;
         fileCount = 0;
         viewKey = '';
         resultsGrid.innerHTML = '';
+        inputsGrid.innerHTML = '';
+        refreshInputSelectionUI();
         controls.style.display = 'none';
+        resultsSection.classList.remove('show');
+        inputsSection.classList.remove('show');
         workspace.classList.remove('show');
         exportPanel.classList.remove('show');
         dropZone.classList.remove('compact');
@@ -2440,6 +3687,11 @@
     $('reset-btn').addEventListener('click', resetAll);
 
     function refreshSummary() {
+        const countNode = $('results-count');
+        if (countNode) countNode.textContent = `${items.length} ${lang === 'ar' ? 'عنصر' : 'items'}`;
+        const inpCountNode = $('inputs-count');
+        if (inpCountNode) inpCountNode.textContent = `${inputImages.length} ${lang === 'ar' ? 'صورة' : 'images'}`;
+        inputsSection.classList.toggle('show', inputImages.length > 0);
         $('summary').textContent = t('summary', { n: items.length, f: new Set(items.map(i => i.fileName)).size || fileCount });
     }
 
@@ -2447,6 +3699,8 @@
         refreshSummary();
         refreshExportUI();
         items.forEach(updateCardText);
+        inputImages.forEach(updateInputCardText);
+        refreshInputSelectionUI();
         refreshNav();
         updateViewInfo();
         if (items.length && !estTimer) scheduleEstimate();
@@ -2460,6 +3714,288 @@
     });
 
     applyLang(false);
+
+    /* =========================================================
+       Local workspace persistence and productivity layer
+       ========================================================= */
+    const DB_NAME = 'ibralab-workspace', DB_VERSION = 1, DB_STORE = 'sessions';
+    let dbPromise, restoringSession = false, saveTimer;
+    function openWorkspaceDB() {
+        if (dbPromise) return dbPromise;
+        dbPromise = new Promise((resolve, reject) => {
+            const req = indexedDB.open(DB_NAME, DB_VERSION);
+            req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(DB_STORE)) req.result.createObjectStore(DB_STORE); };
+            req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
+        });
+        return dbPromise;
+    }
+    async function saveWorkspace() {
+        if (restoringSession || !items.length || !window.indexedDB) return;
+        try {
+            const canvasBlob = canvas => new Promise((resolve, reject) => {
+                if (!canvas) return resolve(null);
+                canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('workspace image encode failed')), 'image/png');
+            });
+            const records = [];
+            for (const it of items) {
+                records.push({
+                    fileName: it.fileName, page: it.page, pageCount: it.pageCount, archiveName: it.archiveName,
+                    sourceKind: it.sourceKind, mimeType: it.mimeType, formatLabel: it.formatLabel, formatExt: it.formatExt,
+                    outputBaseName: it.outputBaseName || '', baseName: it.baseName, renameBaseName: it.renameBaseName || '',
+                    settings: it.settings, source: await canvasBlob(it.source)
+                });
+                await yieldUI();
+            }
+            const payload = { savedAt: Date.now(), items: records, currentIndex: Math.max(0, cur ? items.indexOf(cur) : 0), theme: document.body.classList.contains('theme-dark') };
+            const db = await openWorkspaceDB();
+            await new Promise((resolve, reject) => { const tx = db.transaction(DB_STORE, 'readwrite'); tx.objectStore(DB_STORE).put(payload, 'last'); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); });
+        } catch (e) { console.warn('IbraLab autosave:', e); }
+    }
+    function saveWorkspaceSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(saveWorkspace, 700); }
+    async function restoreWorkspace() {
+        if (!window.indexedDB) return;
+        try {
+            const db = await openWorkspaceDB();
+            const saved = await new Promise((resolve, reject) => { const tx = db.transaction(DB_STORE, 'readonly'); const r = tx.objectStore(DB_STORE).get('last'); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+            if (!saved?.items?.length) return;
+            const age = Date.now() - saved.savedAt;
+            if (age > 1000 * 60 * 60 * 24 * 30) return;
+            restoringSession = true;
+            for (const record of saved.items) {
+                const sourceUrl = record.source instanceof Blob ? URL.createObjectURL(record.source) : record.source;
+                const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = sourceUrl; });
+                if (record.source instanceof Blob) URL.revokeObjectURL(sourceUrl);
+                const c = makeCanvas(img.naturalWidth, img.naturalHeight); c.getContext('2d').drawImage(img, 0, 0);
+                addItem({ source:c, fileName:record.fileName, page:record.page, pageCount:record.pageCount, archiveName:record.archiveName, sourceKind:record.sourceKind, mimeType:record.mimeType, formatLabel:record.formatLabel, formatExt:record.formatExt });
+                const it = items[items.length - 1]; it.settings = record.settings || defaultSettings(); it.outputBaseName = record.outputBaseName || '';
+                if (record.baseName) it.baseName = record.baseName;
+                it.renameBaseName = record.renameBaseName || '';
+                updateCardText(it); updateInputCardText(it);
+                invalidate(it); updateCard(it); updateInputCard(it);
+            }
+            if (saved.theme) document.body.classList.add('theme-dark');
+            if (saved.items.length) select(items[Math.min(saved.currentIndex ?? 0, items.length - 1)]);
+            restoringSession = false; refreshAllText(); toast(lang === 'ar' ? 'تمت استعادة مساحة العمل المحفوظة تلقائياً' : 'Saved workspace restored automatically', 5000);
+        } catch (e) { restoringSession = false; console.warn('IbraLab restore:', e); }
+    }
+       function clearWorkspaceSession() {
+        clearTimeout(saveTimer);
+        if (!window.indexedDB) return;
+        try {
+            const req = indexedDB.deleteDatabase(DB_NAME);
+            req.onerror = () => {};
+        } catch (_) {}
+    }
+    window.addEventListener('pagehide', clearWorkspaceSession);
+    window.addEventListener('beforeunload', clearWorkspaceSession);
+    $('theme-toggle')?.addEventListener('click', () => { document.body.classList.toggle('theme-dark'); localStorage.setItem('ibralab-theme', document.body.classList.contains('theme-dark') ? 'dark' : 'light'); saveWorkspaceSoon(); });
+    if (localStorage.getItem('ibralab-theme') === 'dark') document.body.classList.add('theme-dark');
+    $('toggle-tools')?.addEventListener('click', () => { workspace.classList.toggle('workspace-tools-collapsed'); saveWorkspaceSoon(); });
+    $('fullscreen-btn')?.addEventListener('click', () => { const target = $('workspace'); if (!document.fullscreenElement) target.requestFullscreen?.(); else document.exitFullscreen?.(); });
+    document.addEventListener('keydown', e => {
+        if (e.target?.closest('input,select,textarea,[contenteditable="true"]')) return;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveWorkspace(); toast(lang === 'ar' ? 'تم حفظ مساحة العمل محلياً' : 'Workspace saved locally'); }
+        if (e.key.toLowerCase() === 'r' && cur && !e.ctrlKey && !e.metaKey) { rotateBy(cur, 90); change(); }
+        if (e.key === 'Delete' && cur && !job) removeItem(cur);
+        if (e.key.toLowerCase() === 'f') $('fullscreen-btn')?.click();
+    });
+
+    const originalAddItem = addItem;
+    // Autosave after imports without changing the existing import pipeline.
+    addItem = function(...args) { const result = originalAddItem(...args); saveWorkspaceSoon(); return result; };
+    const originalResetAll = resetAll;
+    resetAll = function(...args) { const result = originalResetAll(...args); openWorkspaceDB().then(db => new Promise(resolve => { const tx = db.transaction(DB_STORE, 'readwrite'); tx.objectStore(DB_STORE).delete('last'); tx.oncomplete = resolve; })); return result; };
+
+/* =========================================================
+   XnConvert standalone local interface: fully isolated xc-* state
+   Immutable input rule: source File objects and object URLs are never mutated.
+   ========================================================= */
+(() => {
+    const xcState={files:[],current:null,selected:new Set(),profile:'docs',format:'image/jpeg',quality:82,width:0,height:0,noUpscale:true};
+    const xc=$=>document.getElementById('xc-'+$);
+    const globalTabs={ibralab:document.getElementById('xc-global-ibralab'),xn:document.getElementById('xc-global-xnconvert')};
+    const xcEditorNodes=()=>[document.querySelector('header'),document.querySelector('#drop-zone'),document.querySelector('#progress-container'),document.querySelector('#controls'),document.querySelector('#workspace'),document.querySelector('#export-panel'),document.querySelector('#results-section'),document.querySelector('footer')].filter(Boolean);
+    function xcSwitch(mode){const on=mode==='xn';globalTabs.ibralab.setAttribute('aria-selected',String(!on));globalTabs.xn.setAttribute('aria-selected',String(on));xcEditorNodes().forEach(n=>n.style.display=on?'none':'');xc('panel').classList.toggle('xc-active',on);if(on)xcRenderList();}
+    function xcBytes(n){if(!Number.isFinite(n))return'—';const u=['B','KB','MB','GB'];let i=0;while(n>=1024&&i<3){n/=1024;i++;}return`${n.toFixed(i?1:0)} ${u[i]}`;}
+    function xcSync(){xc('quality-value').textContent=xcState.quality+'%';xc('count').textContent=`${xcState.files.length} ملف · ${xcState.selected.size} محدد`;}
+    function xcAdd(files){[...files].filter(f=>f.type.startsWith('image/')).forEach(file=>{const item={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),file,src:URL.createObjectURL(file),output:null,xcResize:null};xcState.files.push(item);});xcRenderList();}
+    function xcLoad(item){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>res(img);img.onerror=()=>rej(new Error('تعذر عرض المدخل الأصلي بهذا المتصفح'));img.src=item.src;});}
+    function xcDims(w,h,item){const r=item.xcResize||{width:0,height:0,noUpscale:true},tw=Number(r.width)||0,th=Number(r.height)||0,keepSmall=r.noUpscale&&!r.forceAll;if(!tw&&!th)return{w,h};if(!tw){let s=th/h;if(keepSmall)s=Math.min(1,s);return{w:Math.max(1,Math.round(w*s)),h:Math.max(1,Math.round(h*s))};}if(!th){let s=tw/w;if(keepSmall)s=Math.min(1,s);return{w:Math.max(1,Math.round(w*s)),h:Math.max(1,Math.round(h*s))};}return{w:keepSmall?Math.min(w,tw):tw,h:keepSmall?Math.min(h,th):th};}
+    async function xcEncode(item){const img=await xcLoad(item),d=xcDims(img.naturalWidth,img.naturalHeight,item),c=document.createElement('canvas');c.width=d.w;c.height=d.h;const ctx=c.getContext('2d');if(xcState.format==='image/jpeg'){ctx.fillStyle='#fff';ctx.fillRect(0,0,d.w,d.h);}ctx.imageSmoothingQuality='high';ctx.drawImage(img,0,0,d.w,d.h);const blob=await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('تعذر إنشاء نسخة الإخراج')),xcState.format,xcState.format==='image/png'?undefined:xcState.quality/100));item.output={blob,canvas:c};return item;}
+    function xcFormattedName(item, index = 0) {
+        const ext = xcState.format === 'image/jpeg' ? 'jpg' : xcState.format.split('/')[1];
+        const origBase = item.file.name.replace(/\.[^.]+$/, '');
+        if (xc('name-mode')?.value !== 'change') return `${origBase}.${ext}`;
+        const pad = String(index + 1);
+        const pat = (xc('rename')?.value || '{name}_{n}').trim() || '{name}_{n}';
+        const clean = pat.replace(/{name}/g, origBase).replace(/{n}/g, pad).replace(/{ext}/g, ext).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').trim() || origBase;
+        return `${clean}.${ext}`;
+    }
+    function xcName(item){ return xcFormattedName(item, Math.max(0, xcState.files.indexOf(item))); }
+    function xcDrawThumb(canvas, img, maxSide, dims) {
+        const sc = Math.min(1, maxSide / Math.max(dims.w, dims.h));
+        canvas.width = Math.max(1, Math.round(dims.w * sc)); canvas.height = Math.max(1, Math.round(dims.h * sc));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    }
+    function xcRenderList(){const list=xc('list');if(!xcState.files.length){list.innerHTML='<div class="xc-empty">لم تتم إضافة ملفات بعد.</div>';xcSync();return;}list.innerHTML='';xcState.files.forEach(item=>{const card=document.createElement('div');card.className='xc-card'+(xcState.current===item.id?' xc-current':'')+(xcState.selected.has(item.id)?' xc-selected':'');card.dataset.xcId=item.id;card.innerHTML='<div class="xc-card-head"><input class="xc-card-select" type="checkbox" '+(xcState.selected.has(item.id)?'checked':'')+' aria-label="تحديد الملف"><span class="xc-name"></span></div><div class="xc-thumb-pair"><div class="xc-preview-box"><span class="xc-preview-label">الأصل</span><div class="xc-thumb"><canvas class="xc-input-preview"></canvas></div><span class="xc-preview-dims xc-input-dims"></span></div><div class="xc-preview-box"><span class="xc-preview-label">بعد تغيير الحجم</span><div class="xc-thumb xc-output-preview"><canvas class="xc-output-preview-canvas"></canvas></div><span class="xc-preview-dims xc-output-dims"></span></div></div><div class="xc-meta"></div><div class="xc-card-actions"><button type="button" data-xc-action="convert">إنشاء نسخة</button><button type="button" data-xc-action="remove">حذف</button></div>';card.querySelector('.xc-name').textContent=item.file.name;card.querySelector('.xc-meta').textContent=`المدخل: ${xcBytes(item.file.size)} · ${item.file.type||'صيغة غير معروفة'}`+(item.output?' · الناتج: '+xcBytes(item.output.blob.size):'');const img=new Image();img.onload=()=>{const original={w:img.naturalWidth,h:img.naturalHeight},target=xcDims(original.w,original.h,item);xcDrawThumb(card.querySelector('.xc-input-preview'),img,220,original);xcDrawThumb(card.querySelector('.xc-output-preview-canvas'),img,220,target);card.querySelector('.xc-input-dims').textContent=`${original.w} × ${original.h}`;card.querySelector('.xc-output-dims').textContent=`${target.w} × ${target.h}`;};img.src=item.src;card.querySelector('.xc-card-select').onchange=e=>{if(e.target.checked)xcState.selected.add(item.id);else xcState.selected.delete(item.id);xcSync();card.classList.toggle('xc-selected',e.target.checked);};card.addEventListener('click',e=>{if(e.target.closest('.xc-card-select')){xcState.current=item.id;return;}const a=e.target.closest('[data-xc-action]');if(!a){xcState.current=item.id;xcRenderList();return;}if(a.dataset.xcAction==='remove'){URL.revokeObjectURL(item.src);xcState.files=xcState.files.filter(x=>x.id!==item.id);xcState.selected.delete(item.id);if(xcState.current===item.id)xcState.current=xcState.files[0]?.id||null;xcRenderList();}else{xcState.current=item.id;xcEncode(item).then(()=>{xcStatus('تم إنشاء نسخة '+xcName(item)+' مع بقاء المدخل الأصلي دون تغيير');xcRenderList();}).catch(e=>xcStatus(e.message));}});list.appendChild(card);});xcSync();}
+    function xcStatus(t){xc('status').textContent=t||'';}
+    function xcApplyResize(scope){const targets=scope==='selected'?xcState.files.filter(x=>xcState.selected.has(x.id)):xcState.files;if(!targets.length){xcStatus(scope==='selected'?'حدد ملفات أولاً':'أضف ملفات أولاً');return;}const resize={width:Number(xc('width').value)||0,height:Number(xc('height').value)||0,noUpscale:xc('no-upscale').checked,forceAll:scope==='all'};targets.forEach(item=>{item.xcResize={...resize};item.output=null;});xcStatus(`تم تطبيق تغيير الحجم على ${targets.length} عنصر${scope==='all'?' — بدون استثناءات':''} دون تعديل المدخل الأصلي`);xcRenderList();}
+    async function xcDownloadAll(){
+        if(!xcState.files.length){xcStatus('أضف ملفات أولاً');return;}
+        let i=0;try{for(const item of xcState.files){xcStatus(`تحميل ${++i} من ${xcState.files.length}`);await xcEncode(item);const a=document.createElement('a');a.href=URL.createObjectURL(item.output.blob);a.download=xcName(item);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);await new Promise(r=>setTimeout(r,120));}xcStatus(`تم إرسال ${i} ملفًا إلى Downloads؛ المدخلات الأصلية محفوظة`);xcRenderList();}catch(e){xcStatus(e.message||'تعذر التحميل');}}
+    async function xcDownloadFolder(){
+        if(!xcState.files.length){xcStatus('أضف ملفات أولاً');return;}
+        if(!window.showDirectoryPicker){xcStatus('اختيار المجلد غير مدعوم في هذا المتصفح؛ افتح الملف في Chrome أو Edge محليًا.');return;}
+        let dir;try{dir=await window.showDirectoryPicker({mode:'readwrite',startIn:'downloads'});}catch(e){if(e.name!=='AbortError')xcStatus('تعذر فتح محدد المجلد');return;}
+        let i=0;try{for(const item of xcState.files){xcStatus(`حفظ ${++i} من ${xcState.files.length}`);await xcEncode(item);const handle=await dir.getFileHandle(xcName(item),{create:true}),writer=await handle.createWritable();await writer.write(item.output.blob);await writer.close();await new Promise(r=>setTimeout(r,0));}xcStatus(`تم حفظ ${i} ملفًا داخل المجلد المحدد؛ المدخلات الأصلية محفوظة`);xcRenderList();}catch(e){xcStatus(e.message||'تعذر الحفظ داخل المجلد');}}
+
+    xc('drop').onclick=()=>xc('file-input').click();xc('file-input').onchange=e=>xcAdd(e.target.files);xc('drop').ondragover=e=>{e.preventDefault();xc('drop').classList.add('xc-drag');};xc('drop').ondragleave=()=>xc('drop').classList.remove('xc-drag');xc('drop').ondrop=e=>{e.preventDefault();xc('drop').classList.remove('xc-drag');xcAdd(e.dataTransfer.files);};
+
+async function xcDownloadSelected() {
+    const selectedItems = xcState.files.filter(x => xcState.selected.has(x.id));
+    if (!selectedItems.length) { xcStatus('حدد ملفًا واحدًا على الأقل لتحميله'); return; }
+    let i = 0;
+    try {
+        for (const item of selectedItems) {
+            const idx = xcState.files.indexOf(item);
+            xcStatus(`تحميل المحدد ${++i} من ${selectedItems.length}`);
+            await xcEncode(item);
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(item.output.blob);
+            a.download = xcFormattedName(item, idx >= 0 ? idx : i - 1);
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+            await new Promise(r => setTimeout(r, 120));
+        }
+        xcStatus(`تم إرسال ${i} ملف محدد إلى Downloads؛ المدخلات الأصلية محفوظة`);
+        xcRenderList();
+    } catch (e) {
+        xcStatus(e.message || 'تعذر تحميل المحدد');
+    }
+}
+
+function xcClearQueue() {
+    xcState.files.forEach(item => { try { URL.revokeObjectURL(item.src); } catch (_) {} });
+    xcState.files = [];
+    xcState.selected.clear();
+    xcState.current = null;
+    xcStatus('تم مسح قائمة XnConvert');
+    xcRenderList();
+}
+
+if (xc('format')) xc('format').onchange = e => { xcState.format = e.target.value; xcState.files.forEach(x => { x.output = null; }); xcRenderList(); };
+if (xc('name-mode')) xc('name-mode').onchange = e => { xc('rename').disabled = e.target.value !== 'change'; xcRenderList(); };
+if (xc('rename')) xc('rename').oninput = () => { if (xc('name-mode')?.value === 'change') xcRenderList(); };
+if (xc('select-all')) xc('select-all').onclick = () => { xcState.files.forEach(x => xcState.selected.add(x.id)); xcRenderList(); };
+if (xc('clear-selection')) xc('clear-selection').onclick = () => { xcState.selected.clear(); xcRenderList(); };
+if (xc('name-mode') && xc('rename')) xc('rename').disabled = xc('name-mode').value !== 'change';
+if (xc('quality')) xc('quality').oninput = e => { xcState.quality = Number(e.target.value) || 82; xcState.files.forEach(x => { x.output = null; }); xcSync(); };
+if (xc('apply-resize-selected')) xc('apply-resize-selected').onclick = () => xcApplyResize('selected');
+if (xc('apply-resize-all')) xc('apply-resize-all').onclick = () => xcApplyResize('all');
+if (xc('clear')) xc('clear').onclick = xcClearQueue;
+if (xc('download-selected')) xc('download-selected').onclick = xcDownloadSelected;
+if (xc('download-all')) xc('download-all').onclick = xcDownloadAll;
+if (xc('download-folder')) xc('download-folder').onclick = xcDownloadFolder;
+    function folderUniqueName(name,used){let base=name,ext='',m=name.match(/^(.*?)(\.[^.]+)$/);if(m){base=m[1];ext=m[2];}let out=name,n=2;while(used.has(out)){out=`${base} (${n++})${ext}`;}used.add(out);return out;}
+    const folderYield=()=>new Promise(r=>setTimeout(r,0));
+    async function ibraSaveAllToFolder(event) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (!items.length || job) return;
+        if (!window.showDirectoryPicker) {
+            toast(lang === 'ar' ? 'اختيار المجلد غير مدعوم؛ افتح الملف في Chrome أو Edge محليًا.' : 'Folder selection is not supported in this browser.', 5000);
+            return;
+        }
+        const list = getBatchTargets();
+        if (!list.length) {
+            toast(lang === 'ar' ? 'لا توجد ملفات ضمن النطاق المحدد' : 'No files in the selected scope');
+            return;
+        }
+        let dir;
+        try {
+            dir = await window.showDirectoryPicker({ mode: 'readwrite', startIn: 'downloads' });
+        } catch (e) {
+            if (e.name !== 'AbortError') toast(lang === 'ar' ? 'تعذر فتح محدد المجلد' : 'Could not open the folder picker');
+            return;
+        }
+        const myJob = startJob();
+        const used = new Set();
+        const writeFile = async (name, blob) => {
+            const file = folderUniqueName(name, used);
+            const handle = await dir.getFileHandle(file, { create: true });
+            const writer = await handle.createWritable();
+            await writer.write(blob);
+            await writer.close();
+        };
+        try {
+            if (expPack.value === 'pdf') {
+                if (!window.jspdf) throw new Error('jsPDF');
+                const { jsPDF } = window.jspdf;
+                let doc = null;
+                for (let i = 0; i < list.length; i++) {
+                    if (myJob.cancelled) throw CANCEL;
+                    setProgress(t('exporting', { i: i + 1, n: list.length }), i / list.length);
+                    const it = list[i];
+                    const c = it === cur ? getOut(it) : render(it);
+                    const mime = expFormat.value === 'png' ? 'image/png' : 'image/jpeg';
+                    const imgType = mime === 'image/png' ? 'PNG' : 'JPEG';
+                    const bytes = new Uint8Array(await (await toBlob(c, mime, encodeSpec().q)).arrayBuffer());
+                    const wPt = c.width / 2, hPt = c.height / 2;
+                    const orientation = wPt > hPt ? 'l' : 'p';
+                    if (!doc) doc = new jsPDF({ orientation, unit: 'pt', format: [wPt, hPt], compress: true });
+                    else doc.addPage([wPt, hPt], orientation);
+                    doc.addImage(bytes, imgType, 0, 0, wPt, hPt, undefined, 'NONE');
+                    await folderYield();
+                }
+                await writeFile(archiveName() + '.pdf', doc.output('blob'));
+            } else {
+                for (let i = 0; i < list.length; i++) {
+                    if (myJob.cancelled) throw CANCEL;
+                    const it = list[i];
+                    setProgress(t('exporting', { i: i + 1, n: list.length }), i / list.length);
+                    let blob, file;
+                    if (expPack.value === 'pdf-pages') {
+                        if (!window.jspdf) throw new Error('jsPDF');
+                        const { jsPDF } = window.jspdf;
+                        const c = it === cur ? getOut(it) : render(it);
+                        const mime = expFormat.value === 'png' ? 'image/png' : 'image/jpeg';
+                        const imgType = mime === 'image/png' ? 'PNG' : 'JPEG';
+                        const bytes = new Uint8Array(await (await toBlob(c, mime, encodeSpec().q)).arrayBuffer());
+                        const wPt = c.width / 2, hPt = c.height / 2;
+                        const doc = new jsPDF({ orientation: wPt > hPt ? 'l' : 'p', unit: 'pt', format: [wPt, hPt], compress: true });
+                        doc.addImage(bytes, imgType, 0, 0, wPt, hPt, undefined, 'NONE');
+                        blob = doc.output('blob');
+                        file = `${outputName(it, i)}.pdf`;
+                    } else {
+                        const spec = encodeSpec();
+                        const c = it === cur ? getOut(it) : render(it);
+                        blob = await toBlob(c, spec.mime, spec.q);
+                        const ext = EXT[blob.type] || 'png';
+                        file = `${outputName(it, i)}.${ext}`;
+                    }
+                    await writeFile(file, blob);
+                    await folderYield();
+                }
+            }
+            toast(lang === 'ar' ? `تم حفظ ${expPack.value === 'pdf' ? 'ملف PDF واحد' : list.length + ' ملف'} داخل المجلد المحدد` : 'Export completed in the selected folder');
+        } catch (e) {
+            if (e !== CANCEL) {
+                console.error('IbraLab folder export:', e);
+                toast(e.message || (lang === 'ar' ? 'تعذر الحفظ داخل المجلد' : 'Could not save to the selected folder'), 5000);
+            }
+        } finally {
+            endJob();
+        }
+    }
+    // The primary download-all handler above is the single source of truth.
+    // Do not attach a second capture-phase listener: it previously bypassed ZIP and merged-PDF logic.
+    document.getElementById('download-all-folder')?.addEventListener('click',ibraSaveAllToFolder,true);
+    if(document.getElementById('download-all-label'))document.getElementById('download-all-label').textContent='تحميل الكل إلى Downloads';
+    globalTabs.ibralab.onclick=()=>xcSwitch('ibralab');globalTabs.xn.onclick=()=>xcSwitch('xn');xcSync();xcSwitch('ibralab');
+})();
+
 </script>
 
 </body>
